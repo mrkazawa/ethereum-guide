@@ -1,0 +1,75 @@
+<p class="tldr">A contract’s storage is a huge table of 32-byte slots: Solidity decides which variable goes into which slot, and writing a slot is the most expensive thing ordinary code does.</p>
+
+<h2>2²⁵⁶ slots, all zero</h2>
+<p><g-t>Storage</g-t> maps a <g-t>slot</g-t> number (0 to 2²⁵⁶ − 1) to a 32-byte value. Every slot reads as 0 until something is written to it, and nodes keep only the slots that are not zero.</p>
+<p>Two opcodes touch it: <g-t>SLOAD</g-t> reads one slot and <g-t>SSTORE</g-t> writes one.</p>
+
+<h2>Variables fill the slots in order</h2>
+<p><g-t>Solidity</g-t> gives the state variables of a contract the slots 0, 1, 2 and so on, in the order they are declared.</p>
+<p>Small variables that are declared next to each other share one slot, starting from its low-order end. This is called packing. A variable that no longer fits into the rest of a slot starts the next one.</p>
+
+<div data-widget="storage-layout"></div>
+
+<p>Open <strong>Wasteful order</strong>, then <strong>Same, reordered</strong>: the same five variables need 4 slots or 3, depending only on their order.</p>
+
+<h2>Mappings and arrays</h2>
+<p>A <g-t>mapping</g-t> or a dynamic array can grow without limit, so it cannot sit between the other variables. It gets one slot <em>p</em> as an anchor, and its contents go to slots computed with <g-t>Keccak-256</g-t>:</p>
+<ul>
+  <li><strong>Mapping:</strong> the value for key <em>k</em> is in slot <code>keccak256(pad32(k) ‖ pad32(p))</code>. Slot <em>p</em> itself stays 0.</li>
+  <li><strong>Dynamic array:</strong> slot <em>p</em> holds the length. Item <em>i</em> is in slot <code>keccak256(pad32(p)) + i</code>.</li>
+</ul>
+<p><code>pad32</code> means: padded with zeros on the left to 32 bytes. <code>‖</code> means: joined.</p>
+<figure class="fig"><svg viewBox="0 0 470 182" role="img" aria-label="Slots 0 to 3 hold owner and paused, totalSupply, the empty anchor of the balances mapping and the length of the holders array; the mapping value and the array items live in far-away slots given by hashes">
+<defs><marker id="ah-sto" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="t2" x="58" y="16">in order</text>
+<text class="mut" x="50" y="44" text-anchor="end">slot 0</text><rect class="bx" x="58" y="26" width="150" height="26" rx="2"/><text x="68" y="44">owner, paused</text>
+<text class="mut" x="50" y="76" text-anchor="end">slot 1</text><rect class="bx" x="58" y="58" width="150" height="26" rx="2"/><text x="68" y="76">totalSupply</text>
+<text class="mut" x="50" y="108" text-anchor="end">slot 2</text><rect class="bx2" x="58" y="90" width="150" height="26" rx="2"/><text x="68" y="108">balances: stays 0</text>
+<text class="mut" x="50" y="140" text-anchor="end">slot 3</text><rect class="bx2" x="58" y="122" width="150" height="26" rx="2"/><text x="68" y="140">holders: length 2</text>
+<text class="t2" x="290" y="16">far away, at a hash</text>
+<text class="mut" x="290" y="48">slot keccak256(key ‖ 2)</text>
+<rect class="bx acs" x="290" y="56" width="170" height="26" rx="2"/><text x="300" y="74">balances[key]</text>
+<text class="mut" x="290" y="110">slot keccak256(3), then + 1</text>
+<rect class="bx acs" x="290" y="118" width="170" height="26" rx="2"/><text x="300" y="136">holders[0]</text>
+<rect class="bx acs" x="290" y="148" width="170" height="26" rx="2"/><text x="300" y="166">holders[1]</text>
+<path class="ln" d="M208 103C250 103 250 69 288 69" marker-end="url(#ah-sto)"/>
+<path class="ln" d="M208 135C250 135 250 131 288 131" marker-end="url(#ah-sto)"/>
+</svg><figcaption>Plain variables sit side by side from slot 0; the contents of a mapping or an array are scattered across the slot space by a hash.</figcaption></figure>
+<p>A hash can land anywhere among 2²⁵⁶ slots, so two variables never end up in the same slot in practice. In the widget’s lower panel, change the key and watch the slot number.</p>
+
+<h2>What storage costs</h2>
+<table>
+  <thead><tr><th>Action</th><th>Gas</th></tr></thead>
+  <tbody>
+    <tr><td>Read a slot for the first time in a transaction (<g-t k="cold access">cold</g-t>)</td><td>2,100</td></tr>
+    <tr><td>Read it again (warm)</td><td>100</td></tr>
+    <tr><td>Write a non-zero value into a zero slot</td><td>20,000</td></tr>
+    <tr><td>Change a non-zero value</td><td>2,900</td></tr>
+    <tr><td>Extra, if the write is the first touch of the slot</td><td>2,100</td></tr>
+    <tr><td>Set a slot back to zero</td><td>4,800 refunded</td></tr>
+  </tbody>
+</table>
+<p>An ADD costs 3 gas. Filling one fresh slot costs 22,100, more than 7,000 additions, because every node must keep that slot for as long as it is not zero.</p>
+<p>So contracts keep as little in storage as they can: they pack variables, and they record history in <a data-l="events">logs</a> instead.</p>
+
+<div class="key">
+  <ul>
+    <li>Storage is 2²⁵⁶ slots of 32 bytes; unwritten slots read as 0.</li>
+    <li>State variables take slots 0, 1, 2… in order; small neighbors share a slot.</li>
+    <li>Mapping value: slot keccak256(pad32(key) ‖ pad32(p)). Array item <em>i</em>: slot keccak256(pad32(p)) + i.</li>
+    <li>First read 2,100 gas, later reads 100; a fresh write 20,000; clearing refunds 4,800.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"A contract declares <code>uint128 a; uint128 b; uint256 c;</code> in this order. How many slots does it use?","input":["2","two","2 slots"],"why":"a and b are 16 bytes each and fill slot 0 together. c needs 32 bytes, so it takes slot 1."},
+  {"q":"A contract declares <code>bool a; uint256 b; bool c;</code> in this order. How many slots does it use?","input":["3","three","3 slots"],"why":"b needs a whole slot and does not fit next to a, so it starts slot 1. c comes after b and starts slot 2. Only neighbors can share."},
+  {"q":"An <code>address</code> (20 bytes) is followed by a <code>uint128</code> (16 bytes). Do they share a slot?","a":["No: 36 bytes do not fit, so the uint128 starts a new slot","Yes: the uint128 is split across two slots","Yes: Solidity shrinks the uint128 to 12 bytes","No: an address always takes a whole slot"],"why":"A variable is never split. 20 + 16 = 36 is more than 32, so the second one moves to the next slot. An address does share with smaller neighbors such as a bool."},
+  {"q":"<code>balances</code> is a mapping anchored at slot 2. Where is the value for key <em>k</em>?","a":["Slot keccak256(pad32(k) ‖ pad32(2))","Slot keccak256(pad32(2)) + k","Slot 2 + k","Inside slot 2, packed with the other keys"],"why":"A mapping hashes the key together with its anchor slot. keccak256(pad32(p)) + i is the rule for array items."},
+  {"q":"A <code>uint256[]</code> array is anchored at slot 3 and has 5 items. What does slot 3 itself hold?","a":["The length, 5","The first item","Nothing: it stays 0","A hash of all the items"],"why":"The anchor slot of a dynamic array holds its length; the items start at keccak256(pad32(3)). Staying 0 is what a mapping’s anchor does."},
+  {"q":"One transaction reads the same slot three times with SLOAD. How much gas do the three reads cost in total?","input":["2300","2300 gas"],"hint":"The first read is cold.","why":"2,100 for the first (cold) read, then 100 for each warm read: 2,100 + 100 + 100 = 2,300."},
+  {"q":"A transaction writes a non-zero value into a zero slot that it has not touched before. What does the SSTORE cost?","a":["22,100 gas","20,000 gas","2,900 gas","5,000 gas"],"why":"20,000 for filling a zero slot plus 2,100 because this is the first touch of the slot. It is the 22,100 the EVM debugger shows."},
+  {"q":"A contract reads a slot that nobody has ever written. What does it get?","a":["0","An error: the call reverts","The hash of the slot number","The value of slot 0"],"why":"Every slot exists from the start and reads as 0. There is no such thing as an undefined slot."},
+  {"q":"At the end of its work a contract sets a slot from 5 back to 0. What does that do to the gas bill?","a":["4,800 gas is refunded","It costs 20,000 like a fresh write","Nothing: zero cannot be stored","All gas spent on that slot is refunded"],"why":"Clearing a slot frees space on every node, so the protocol refunds 4,800 gas. The 20,000 is only for filling a zero slot."},
+  {"q":"In the widget’s <strong>A token</strong> preset, owner (address), paused (bool) and decimals (uint64) share slot 0. How many of its 32 bytes stay unused?","input":["3","three","3 bytes"],"why":"20 + 1 + 8 = 29 bytes are used, so 3 are left. totalSupply needs 32, does not fit and starts slot 1."}
+]</script></div>

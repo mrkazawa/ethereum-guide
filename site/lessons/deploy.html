@@ -1,0 +1,68 @@
+<p class="tldr">A contract is created by a transaction with no recipient whose data is init code: that code runs once, and whatever it returns is stored as the contract’s code for good.</p>
+
+<h2>A transaction with an empty “to”</h2>
+<ol class="steps">
+  <li>The sender signs a <g-t>transaction</g-t> whose <code>to</code> field is empty. Its data is the <g-t>init code</g-t>.</li>
+  <li>The address of the new contract is computed (below).</li>
+  <li>The <g-t>EVM</g-t> runs the init code at that address. This is where a constructor sets the first storage values.</li>
+  <li>The init code ends with RETURN. The bytes it returns are the <g-t>runtime code</g-t>, and they are stored in the new account.</li>
+</ol>
+<p>Every later call runs only the runtime code. The init code is not kept in the <g-t>state</g-t>.</p>
+<figure class="fig"><svg viewBox="0 0 460 124" role="img" aria-label="A transaction with an empty to field and init code as data goes into the EVM, which runs the init code once; its RETURN data becomes the runtime code stored at the new address">
+<defs><marker id="ah-dep" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="t2" x="4" y="16">transaction</text><rect class="bx" x="4" y="24" width="124" height="92" rx="3"/>
+<text x="14" y="52">to: <tspan class="mut">empty</tspan></text><text x="14" y="78">data:</text><text class="b" x="14" y="100">init code</text>
+<text class="t2" x="168" y="16">EVM</text><rect class="bx2" x="168" y="24" width="124" height="92" rx="3"/>
+<text x="178" y="52">runs the init</text><text x="178" y="74">code once, up</text><text x="178" y="100">to <tspan class="mono b">RETURN</tspan></text>
+<text class="t2" x="332" y="16">new account</text><rect class="bx acs" x="332" y="24" width="124" height="92" rx="3"/>
+<text x="342" y="52">code:</text><text class="b" x="342" y="74">runtime code</text><text class="t2" x="342" y="100">kept for good</text>
+<path class="ln" d="M128 70H165" marker-end="url(#ah-dep)"/><path class="ln" d="M292 70H329" marker-end="url(#ah-dep)"/>
+</svg><figcaption>The init code is used once and thrown away; only the bytes it returns are stored as the contract’s code.</figcaption></figure>
+
+<div data-widget="create-lab" data-opts='{"tab":"init"}'></div>
+
+<p>The marked bytes are the runtime code that this init code copies out and returns. Change the first <code>f3</code> (RETURN) to <code>00</code> (STOP) and see what gets created.</p>
+
+<h2>The address is fixed before the code runs</h2>
+<p>The new <g-t>address</g-t> is the last 20 bytes of <code>keccak256(rlp([sender, nonce]))</code>: the sender’s address and its <g-t>nonce</g-t>, <g-t k="rlp">RLP</g-t>-encoded and hashed.</p>
+<p>The code plays no part. For the sender <code>0x7E5F…5Bdf</code>, nonce 0 gives <code>0xF2E2…395b</code> and nonce 1 gives <code>0x2946…D384</code>, whatever is deployed.</p>
+
+<div data-widget="create-lab"></div>
+
+<p>Press <strong>Next nonce</strong> a few times: each deployment by the same sender lands at an unrelated address.</p>
+
+<h2>CREATE2: an address known in advance</h2>
+<p>A contract can create contracts too. The CREATE opcode uses the rule above, with the creating contract as the sender. <g-t>CREATE2</g-t> uses a different one:</p>
+<p style="text-align:center;font-family:var(--mono);color:var(--text)">keccak256(0xff ‖ creator ‖ salt ‖ keccak256(init code))</p>
+<p>Again the last 20 bytes are the address. The <g-t>salt</g-t> is a 32-byte number the creator picks. No nonce is involved, so anyone can compute the address long before the contract exists, and even send ether to it. And because the init code is hashed in, the address can only ever be created by that exact init code.</p>
+<p>Open the <strong>CREATE2</strong> tab and change one character of the init code.</p>
+
+<h2>Costs and limits</h2>
+<ul>
+  <li>Creating a contract adds 32,000 gas to the 21,000 of any transaction, plus 2 gas per 32-byte word of init code.</li>
+  <li>Storing the runtime code costs 200 gas per byte: 1,000,000 gas for 5,000 bytes.</li>
+  <li>Runtime code may be at most 24,576 bytes, init code at most 49,152.</li>
+  <li>The stored code cannot be edited. Contracts that must change are built as a proxy: <a data-l="proxies"></a>.</li>
+</ul>
+
+<div class="key">
+  <ul>
+    <li>Empty <code>to</code> + init code in the data = contract creation.</li>
+    <li>The init code runs once; what it RETURNs becomes the permanent runtime code.</li>
+    <li>CREATE address: last 20 bytes of keccak256(rlp([sender, nonce])).</li>
+    <li>CREATE2 address: from creator, salt and the hash of the init code, so it is known before deployment.</li>
+    <li>32,000 gas extra, 200 gas per stored byte, at most 24,576 bytes of code.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"An init code returns 1,000 bytes of runtime code. How much gas does storing that code cost?","input":["200000","200000 gas","200k"],"hint":"200 gas per byte.","why":"1,000 bytes × 200 gas = 200,000 gas, on top of the 32,000 for the creation and the cost of running the init code."},
+  {"q":"In the widget, the sender is <code>0x7E5F…5Bdf</code>. What are the first 4 hex characters (after 0x) of the contract address at nonce 1?","input":["2946","2946259e"],"why":"keccak256(rlp([sender, 1])) ends in 2946259e…91bed384; its last 20 bytes are the address 0x2946…D384."},
+  {"q":"Alice deploys contract X with nonce 5. Suppose she had deployed a different contract Y in that transaction instead. Where would Y live?","a":["At the same address: only sender and nonce count","At another address: the code is hashed in","At another address: it is chosen at random","At the same address only if Y has the same size"],"why":"The CREATE address is keccak256(rlp([sender, nonce])). The code is not part of it; that is the CREATE2 rule."},
+  {"q":"After a successful deployment, what is stored as the code of the new account?","a":["Only the bytes the init code returned","The init code, then the runtime code","The whole data field of the transaction","A hash of the init code"],"why":"The init code runs once and is thrown away. Its RETURN data, the runtime code, is the only code the account keeps."},
+  {"q":"Two CREATE2 deployments use the same creator and the same salt, but the init code differs in one byte. What about the addresses?","a":["They differ: the init code’s hash is in the formula","They match: only creator and salt count","They match, and the second code replaces the first","The second fails: a salt works only once"],"why":"keccak256(init code) is one of the four hashed parts, so any change to the init code gives another address. A salt can be reused with other code."},
+  {"q":"In the widget you end the init code with STOP instead of RETURN. What is created?","a":["An account with no code","A contract whose code is the init code","A contract whose code is one STOP byte","Nothing: the transaction is invalid"],"why":"The contract’s code is whatever the init code returns. STOP returns nothing, so the new account has empty code."},
+  {"q":"A factory contract promises each user a wallet address today and deploys the wallet only on first use. It creates other contracts in between. Which opcode fits?","a":["CREATE2: the address depends on a salt, not a nonce","CREATE: the nonce waits for each wallet","Either: validators assign the addresses","Neither: an address exists only after its code runs"],"why":"With CREATE the address depends on the factory’s nonce, which moves with every contract it creates. CREATE2 fixes the address from creator, salt and init code alone."},
+  {"q":"An init code returns 30,000 bytes of runtime code. What happens?","a":["The creation fails: the limit is 24,576 bytes","It works and costs 6,000,000 gas to store","It works, because init code may be 49,152 bytes","The code is split across two addresses"],"why":"Runtime code is capped at 24,576 bytes. 49,152 is the limit for the init code, a different thing."},
+  {"q":"A bug is found in a deployed contract. What can its developer do to the code at that address?","a":["Nothing: stored code cannot be edited","Send new init code to the same address","Re-run the init code with new arguments","Ask validators to approve a patch"],"why":"Runtime code is permanent. That is why contracts that need to change are built from the start as a proxy that points to replaceable code."}
+]</script></div>

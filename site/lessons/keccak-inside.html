@@ -1,0 +1,72 @@
+<p class="tldr">Keccak is a sponge: it XORs the message into a 1,600-bit state 136 bytes at a time, scrambles the state with 24 rounds after each block, and reads the first 32 bytes as the hash.</p>
+
+<h2>The state</h2>
+<p>Keccak keeps a state of 1,600 bits, arranged as a 5×5 grid of <g-t k="lane">lanes</g-t>. Each lane is 64 bits, or 8 bytes. All of it starts as zeros.</p>
+<p>The state has two parts. The first 17 lanes (136 bytes) are the <g-t>rate</g-t>: the message goes in here and the hash comes out here. The last 8 lanes (64 bytes) are the <g-t>capacity</g-t>: no input is written to it and no output shows it. That hidden part is what an attacker would have to guess.</p>
+
+<figure class="fig"><svg viewBox="0 0 460 196" role="img" aria-label="A 136-byte padded block is XORed into the rate part of the state; 24 rounds scramble the whole state; the first 32 bytes of the state become the hash">
+<defs><marker id="ah-spg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect x="20" y="10" width="272" height="32" rx="3" class="bx"/>
+<text x="156" y="31" text-anchor="middle" class="t">padded block: 136 bytes</text>
+<path d="M156 42V75" class="ln" marker-end="url(#ah-spg)"/>
+<text x="166" y="64" class="t2 sm">XOR</text>
+<rect x="20" y="78" width="272" height="44" rx="3" class="bx acs"/>
+<text x="156" y="105" text-anchor="middle" class="t">rate: 17 lanes</text>
+<rect x="292" y="78" width="128" height="44" rx="3" class="bx2"/>
+<text x="356" y="105" text-anchor="middle" class="t">capacity: 8</text>
+<path d="M420 88C452 88 452 112 424 112" class="ln" marker-end="url(#ah-spg)"/>
+<text x="452" y="68" text-anchor="end" class="t2 sm">then 24 rounds</text>
+<path d="M52 122V153" class="ln" marker-end="url(#ah-spg)"/>
+<rect x="20" y="156" width="64" height="30" rx="3" class="bx acs"/>
+<text x="94" y="176" class="t">hash: the first 32 bytes, after the last block</text>
+</svg><figcaption>Input and output only ever touch the rate; the rounds mix rate and capacity together.</figcaption></figure>
+
+<h2>Pad, absorb, squeeze</h2>
+<ol class="steps">
+  <li><strong>Pad.</strong> Add the byte <code>01</code> after the message, then zero bytes, and end with <code>80</code>, so the total is a multiple of 136 bytes.</li>
+  <li><strong>Absorb.</strong> XOR one 136-byte block into the rate, then run 24 rounds on the whole state. Repeat for every block.</li>
+  <li><strong>Squeeze.</strong> Read the first 4 lanes of the state. Those 32 bytes are the hash.</li>
+</ol>
+<p>The message <code>abc</code> is 3 bytes, so it gets 133 bytes of padding: <code>01</code>, 131 zero bytes, <code>80</code>. If only one byte of padding fits, the two marks share it: <code>81</code>.</p>
+
+<h2>One round, five steps</h2>
+<table>
+  <thead><tr><th>Step</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td>θ theta</td><td>Mixes columns: XORs every lane with a summary of two neighboring columns</td></tr>
+    <tr><td>ρ rho</td><td>Rotates the bits of each lane by a fixed amount</td></tr>
+    <tr><td>π pi</td><td>Moves the lanes to new places in the grid</td></tr>
+    <tr><td>χ chi</td><td>The only non-linear step: combines each lane with the next two in its row using NOT and AND</td></tr>
+    <tr><td>ι iota</td><td>XORs a round constant into the first lane, a different one each round, to break symmetry</td></tr>
+  </tbody>
+</table>
+<p>θ, ρ and π spread every bit across the state, but they only move and XOR bits, which simple algebra could undo. χ is what makes the result impossible to solve backwards. Without ι all 24 rounds would be identical.</p>
+
+<div data-widget="keccak-stepper"></div>
+
+<p>Press <strong>Step</strong> once: lane 0 now holds <code>61 62 63 01</code>, your message and the first padding byte. One θ later, 20 of the 25 lanes have changed. Watch ι change a single lane, then press <strong>Jump to the end</strong>: the first 4 lanes are the hash from <a data-l="keccak"></a>. The widget shows ρ and π as one step.</p>
+
+<h2>Longer messages</h2>
+<p>A message of 136 bytes or more needs a second block. It is XORed into the state the first 24 rounds left behind, so every block shapes the final hash. Type more than 135 characters to see it.</p>
+
+<div class="key">
+  <ul>
+    <li>State: 25 lanes of 64 bits. Rate 136 bytes, capacity 64 bytes.</li>
+    <li>Pad with <code>01 … 80</code>, absorb each block by XOR, run 24 rounds, squeeze 32 bytes.</li>
+    <li>A round is θ, ρ, π, χ, ι. Only χ is non-linear; only ι differs between rounds.</li>
+    <li>The capacity never meets input or output directly.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"How many of the 25 lanes belong to the rate, the part that takes the message?","input":["17"],"hint":"The rate is 136 bytes and a lane is 8 bytes.","why":"136 ÷ 8 = 17 lanes. The other 8 lanes are the capacity, which the message never touches directly."},
+  {"q":"The stepper starts with the 3-byte message <code>abc</code>. How many padding bytes does it add?","input":["133"],"hint":"The padded block must be 136 bytes.","why":"136 − 3 = 133: the byte 01, then 131 zero bytes, then 80. Padding always fills up to a full block."},
+  {"q":"You hash a 200-byte message. How many rounds does Keccak run in total?","input":["48"],"hint":"Count the 136-byte blocks after padding, then 24 rounds for each.","why":"200 bytes pad to 272 bytes = 2 blocks, and each block is followed by 24 rounds, so 48. The rounds run once per block, not once per message."},
+  {"q":"A message is exactly 135 bytes long, so one byte of padding is left in the block. What is that byte?","a":["<code>81</code>","<code>01</code>","<code>80</code>","<code>00</code>"],"why":"The first mark (01) and the last mark (80) land on the same byte and combine to 81. Using only one of them would break the padding rule."},
+  {"q":"A message is exactly 136 bytes long. How many blocks does Keccak absorb?","a":["2: padding is always added","1: the message already fits a block exactly","1: full blocks are hashed without padding","17: one block for each lane of the rate"],"why":"At least one padding byte is always added, so a 136-byte message spills into a second block that is all padding. Skipping the padding would let two different messages look the same."},
+  {"q":"In the stepper, which step changes exactly one lane?","a":["ι, which adds the round constant","θ, which mixes the columns","χ, the non-linear step","ρ+π, which rotates and moves lanes"],"why":"ι touches only the first lane. θ and χ change almost every lane, and ρ+π moves all lanes except the first."},
+  {"q":"Suppose a designer removes χ from every round. What is the main problem?","a":["The rest is linear and can be solved backwards","The state would never change after the first round","The hash would become shorter than 32 bytes","Rounds would stop differing from one another"],"why":"θ, ρ, π and ι only move and XOR bits, which is linear and can be undone with algebra. χ, with its AND, is the step that prevents that; making rounds differ is ι’s job."},
+  {"q":"After the absorb step for <code>abc</code>, lane 0 reads <code>61 62 63 01 00 00 00 00</code>. Why is there a <code>01</code>?","a":["It is the first padding byte","It is the length of the message in blocks","It is the round constant of round 1","It marks lane 0 as part of the rate"],"why":"Padding starts with 01 directly after the last message byte, and the padded block is XORed into zeros, so it appears as is. The round constant is added later, by ι."},
+  {"q":"How does the capacity part of the state change while hashing?","a":["Only through the 24 rounds","Each block is XORed into it after the rate","It stays all zeros until the squeeze","The last 8 bytes of the message are copied to it"],"why":"Blocks are XORed into the rate only. The 24 rounds then mix all 25 lanes, so the capacity changes without ever being written or read directly."},
+  {"q":"Where does the 32-byte hash come from at the end?","a":["The first 4 lanes of the state","The 8 capacity lanes, cut to 32 bytes","The XOR of all 25 lanes","The last block after its 24 rounds"],"why":"Squeezing reads the start of the rate: 4 lanes × 8 bytes = 32 bytes. The capacity is never output; that is what keeps the rest of the state hidden."}
+]</script></div>

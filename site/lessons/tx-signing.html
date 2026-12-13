@@ -1,0 +1,68 @@
+<p class="tldr">A wallet hashes the unsigned fields and signs that hash; the nonce and the chain ID inside the signed bytes make the signature good for one transaction on one chain.</p>
+
+<h2>From fields to a signed transaction</h2>
+<ol class="steps">
+  <li><strong>Encode the 9 unsigned fields:</strong> type byte, then the <g-t>RLP</g-t> list from chain ID to access list.</li>
+  <li><strong>Hash</strong> those bytes with <g-t>Keccak-256</g-t>. The 32-byte result is the signing hash.</li>
+  <li><strong>Sign</strong> the hash with the <g-t>private key</g-t> (<g-t>ECDSA</g-t>). Out come three numbers: <g-t>y parity</g-t>, r and s.</li>
+  <li><strong>Append</strong> them to the list and encode again. This is the signed transaction that gets broadcast.</li>
+  <li><strong>Hash the signed bytes.</strong> That is the <g-t>transaction hash</g-t>.</li>
+</ol>
+<p>The private key is used only in step 3 and never leaves the wallet. A node repeats steps 1 and 2 and <a data-l="signatures">recovers the sender</a> from the signature.</p>
+
+<div data-widget="tx-signer"></div>
+
+<div class="tip"><p>Change the value or the nonce: every step below it changes, yet the recovered sender stays the same.</p></div>
+
+<h2>The nonce: once, and in order</h2>
+<p>Every account has a <g-t>nonce</g-t>: the number of transactions it has sent. It starts at 0.</p>
+<p>A transaction is valid only if its nonce equals the account’s nonce right now. When it is included, the account’s nonce goes up by one.</p>
+
+<figure class="fig"><svg viewBox="0 0 440 132" role="img" aria-label="An account whose nonce is 4. A transaction with nonce 3 is rejected as already used, nonce 4 can be included next, nonce 5 waits for 4, and nonce 7 waits for 5 and 6.">
+<text class="t2" x="4" y="18">The account’s nonce is <tspan class="mono b">4</tspan>. Four signed transactions arrive:</text>
+<rect class="bx" x="4" y="34" width="100" height="40" rx="3"/><text class="mono" x="54" y="59" text-anchor="middle">nonce 3</text>
+<rect class="acs ac" x="114" y="34" width="100" height="40" rx="3" stroke-width="1.5"/><text class="mono b" x="164" y="59" text-anchor="middle">nonce 4</text>
+<rect class="bx dash" x="224" y="34" width="100" height="40" rx="3"/><text class="mono" x="274" y="59" text-anchor="middle">nonce 5</text>
+<rect class="bx dash" x="334" y="34" width="100" height="40" rx="3"/><text class="mono" x="384" y="59" text-anchor="middle">nonce 7</text>
+<text class="sm t2" x="54" y="96" text-anchor="middle">already used:</text><text class="sm t2" x="54" y="114" text-anchor="middle">rejected</text>
+<text class="sm tac b" x="164" y="96" text-anchor="middle">can be</text><text class="sm tac b" x="164" y="114" text-anchor="middle">included now</text>
+<text class="sm t2" x="274" y="96" text-anchor="middle">waits</text><text class="sm t2" x="274" y="114" text-anchor="middle">for 4</text>
+<text class="sm t2" x="384" y="96" text-anchor="middle">waits</text><text class="sm t2" x="384" y="114" text-anchor="middle">for 5 and 6</text>
+</svg><figcaption>Each nonce is used exactly once, in counting order, with no gaps.</figcaption></figure>
+
+<p>So a payment that was included cannot be broadcast a second time: its nonce is used up. And of two transactions signed with the same nonce, at most one can ever be included.</p>
+
+<h2>The chain ID: one chain only</h2>
+<p>Many other networks use the same addresses and the same signatures as Ethereum. A transaction signed for one of them must not be valid on another. Copying it across would be a <g-t>replay attack</g-t>.</p>
+<p>That is why the <g-t>chain ID</g-t> is one of the signed fields (<g-t>EIP-155</g-t>, 2016). Another chain puts its own chain ID into step 1, gets a different hash in step 2, and the signature no longer fits.</p>
+<p>The <a data-l="tx-anatomy">first transaction of 2015</a> was signed before this rule existed: its signed bytes name no chain.</p>
+<div class="tip"><p>Press <strong>Replay on another chain</strong> and compare the recovered sender with the address of the key.</p></div>
+
+<h2>A wrong signature still recovers an address</h2>
+<p>Recovery always returns <em>some</em> address. Press <strong>Flip one byte</strong>: the changed transaction now appears to come from an account nobody controls.</p>
+<p>That account has no ether to pay the fee, so every node drops the transaction. Nothing can be changed after signing without changing who the sender seems to be.</p>
+
+<div class="warn"><p>The widget uses private key 1, which everyone knows. Teaching code: never type a real private key or seed phrase into a web page.</p></div>
+
+<div class="key">
+  <ul>
+    <li>Signing hash = Keccak-256 of the type byte and the 9 unsigned fields.</li>
+    <li>The signature (y parity, r, s) is appended; the hash of the signed bytes is the transaction hash.</li>
+    <li>The nonce lets each signed transaction be included once, in order.</li>
+    <li>The chain ID inside the signed bytes stops replay on another chain.</li>
+    <li>Any change after signing makes recovery return a different, empty account.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"An account has sent 7 transactions and all were included. What nonce must its next transaction carry?","input":["7","nonce 7","seven"],"hint":"The first transaction had nonce 0.","why":"The nonce counts the transactions already sent, and counting starts at 0. Nonces 0 to 6 are used, so the next one is 7, not 8."},
+  {"q":"An account’s nonce is 4. Three of its signed transactions are waiting, with nonces 4, 5 and 7. How many of them can be included before anything else is signed?","input":["2","two"],"why":"Nonce 4 goes first, then 5. Nonce 7 must wait for a transaction with nonce 6, which does not exist yet."},
+  {"q":"In the signer you change the chain ID from 1 to 10 and nothing else. What changes?","a":["The signing hash, the signature and the transaction hash","Only the one chain ID byte; the signature stays as it was","Only the transaction hash; r and s stay","Nothing, because the private key is the same"],"why":"The chain ID is inside the bytes that get hashed in step 2. A different hash gives a different signature, and different signed bytes give a different transaction hash."},
+  {"q":"You press <strong>Flip one byte</strong> in the signer. What does a node make of the changed transaction?","a":["It comes from some other account with no ether","It fails with the error “signature is not valid”","It comes from you but pays a different amount","It is repaired, because the hash shows which byte changed"],"why":"Recovery always returns an address. For changed bytes it is an address nobody controls, with no balance, so the transaction is dropped."},
+  {"q":"Your payment to a shop was included in a block. The shop broadcasts the same signed bytes again. Why does it not get paid twice?","a":["The nonce is used up, so the copy is no longer valid","Nodes keep a list of every signature they have ever seen","A signature stops working after one block","The chain ID changes with every block"],"why":"The account’s nonce moved up by one when the payment was included. The copy still carries the old nonce, so it no longer matches."},
+  {"q":"The first transaction of 2015 was signed before EIP-155. What was the risk of such a signature?","a":["It could be copied to another chain with the same account","Anyone could change the amount it sends","Its sender could not be recovered from the signature at all","It could be included twice on Ethereum"],"why":"With no chain ID in the signed bytes, the same signature was valid wherever the account had the same nonce and enough balance. The nonce still stopped a second inclusion on Ethereum itself."},
+  {"q":"What goes into the signing step (step 3)?","a":["The 32-byte hash of the unsigned bytes, and the private key","The full transaction bytes and the public key","The transaction hash and the sender’s address","The private key alone"],"why":"ECDSA signs a 32-byte hash, not the raw fields, and only the private key can produce the signature. The transaction hash does not exist yet at that point."},
+  {"q":"Why is the transaction hash (step 5) different from the signing hash (step 2)?","a":["It also covers y parity, r and s","It is made with a different hash function","It also covers the sender’s address","It also covers the block number"],"why":"Both use Keccak-256. The signing hash covers the unsigned fields; the transaction hash covers the same fields plus the appended signature."},
+  {"q":"You sign two different transfers, both with nonce 3, and broadcast both. What can happen?","a":["At most one is included; the other then no longer fits","Both are included, the higher fee first","Both are rejected as an attempt to cheat","The second one is given nonce 4 by the network"],"why":"Once one of them is included the account’s nonce is 4, so the other can never match. Nobody can renumber a signed transaction: the nonce is inside the signed bytes."},
+  {"q":"Where is the private key used when a wallet sends a transaction?","a":["Only on your device, to produce the signature","On the node, which checks it against the address","Inside the transaction, in encrypted form","In the first field of the RLP list"],"why":"Only the signature leaves the wallet. Nodes need no key: they recover the sender’s address from y parity, r and s."}
+]</script></div>

@@ -1,0 +1,64 @@
+<p class="tldr">When validators see competing blocks, every node follows the branch with the most stake behind it, counting only each validator’s latest vote.</p>
+
+<h2>Two blocks, one parent</h2>
+<p>A block can arrive late, or the network can split for a moment. Then two blocks claim the same parent: a <g-t>fork</g-t>.</p>
+<p>Every node needs the same answer to one question: which block is the <strong>head</strong>, the one to build on and vote for? The fork-choice rule gives it.</p>
+
+<h2>The rule: LMD-GHOST</h2>
+<ol class="steps">
+  <li>Start at the last <g-t>justified</g-t> checkpoint.</li>
+  <li>Look at the blocks built directly on it. For each, add up the stake of every validator whose latest vote is for that block or for any block after it: its <strong>subtree</strong>.</li>
+  <li>Step to the block with the heaviest subtree.</li>
+  <li>Repeat until you reach a block with nothing built on it. That is the head.</li>
+</ol>
+<p>Only the latest vote of each validator counts. When a validator votes again, its older vote is thrown away. That is the “LMD” in <g-t>LMD-GHOST</g-t>: latest message driven.</p>
+
+<div data-widget="ghost-sim"></div>
+
+<div class="tip"><p>At block A, C holds three votes and B only two, yet the head runs through B: its subtree also has D’s two votes, 128 ETH against 96. Now pick validator <strong>3</strong> and click <strong>C</strong>.</p></div>
+
+<h2>Reorgs</h2>
+<p>When the heaviest branch changes, the head jumps to it and the blocks on the old branch are dropped. That is a <g-t>reorg</g-t>.</p>
+<figure class="fig"><svg viewBox="0 0 480 122" role="img" aria-label="Before: the chain runs J, A, B, D and D is the head, with C as a side block on A. After the reorg: C is the head and blocks B and D are dropped">
+<text class="t2" x="10" y="16">before</text><text class="t2" x="260" y="16">after: B and D dropped</text>
+<path class="ln" d="M46 44H60M96 44H110M146 44H160M96 44C103 44 103 88 110 88"/>
+<rect class="bx" x="10" y="30" width="36" height="28" rx="2"/><text class="mono" x="28" y="49" text-anchor="middle">J</text>
+<rect class="bx" x="60" y="30" width="36" height="28" rx="2"/><text class="mono" x="78" y="49" text-anchor="middle">A</text>
+<rect class="bx" x="110" y="30" width="36" height="28" rx="2"/><text class="mono" x="128" y="49" text-anchor="middle">B</text>
+<rect class="acs" x="160" y="30" width="36" height="28" rx="2"/><rect class="ln ac" x="160" y="30" width="36" height="28" rx="2"/><text class="mono b" x="178" y="49" text-anchor="middle">D</text><text class="tac b" x="202" y="49">head</text>
+<rect class="bx" x="110" y="74" width="36" height="28" rx="2"/><text class="mono" x="128" y="93" text-anchor="middle">C</text>
+<path class="ln" d="M296 44H310M346 44C353 44 353 88 360 88"/><path class="ln dash" d="M346 44H360M396 44H410"/>
+<rect class="bx" x="260" y="30" width="36" height="28" rx="2"/><text class="mono" x="278" y="49" text-anchor="middle">J</text>
+<rect class="bx" x="310" y="30" width="36" height="28" rx="2"/><text class="mono" x="328" y="49" text-anchor="middle">A</text>
+<rect class="bx dash" x="360" y="30" width="36" height="28" rx="2"/><text class="mono mut" x="378" y="49" text-anchor="middle">B</text>
+<rect class="bx dash" x="410" y="30" width="36" height="28" rx="2"/><text class="mono mut" x="428" y="49" text-anchor="middle">D</text>
+<rect class="acs" x="360" y="74" width="36" height="28" rx="2"/><rect class="ln ac" x="360" y="74" width="36" height="28" rx="2"/><text class="mono b" x="378" y="93" text-anchor="middle">C</text><text class="tac b" x="402" y="93">head</text>
+</svg><figcaption>A reorg replaces the end of the chain: here two blocks leave it and one takes their place.</figcaption></figure>
+<p>Reorgs of one or two blocks happen. The rule starts at the last justified checkpoint and never looks behind it, so a finalized block is never reorged (<a data-l="finality"></a>).</p>
+
+<h2>Proposer boost</h2>
+<p>A proposer could publish its block late on purpose, to push aside the next block. To stop that, a block that arrives on time gets a <g-t>proposer boost</g-t>: extra weight worth 40% of one committee, for its own slot only.</p>
+<p>In the simulator the eight validators are one committee of 256 ETH, so the boost is 102.4 ETH.</p>
+<div class="tip"><p>Press <strong>Reset</strong>, choose <strong>Add a block</strong> and click <strong>C</strong>. The new block has no votes, but the boost makes it the head. Then press <strong>End the slot</strong>.</p></div>
+
+<div class="key">
+  <ul>
+    <li>The head is found by LMD-GHOST, starting at the last justified checkpoint.</li>
+    <li>At each fork, take the block whose subtree has the most stake voting for it.</li>
+    <li>Only a validator’s latest vote counts.</li>
+    <li>An on-time block gets a boost of 40% of a committee’s weight for one slot.</li>
+    <li>Short reorgs happen; finalized blocks are never reorged.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"In the simulator’s starting tree, what is the subtree weight of block B, in ETH?","input":["128","128 eth","128eth"],"hint":"Votes on B plus votes on D, 32 ETH each.","why":"Two validators vote for B and two for D, which is built on B: 4 × 32 = 128 ETH. Votes for a block also count for every block before it."},
+  {"q":"From the starting tree, validator 3 moves its vote from D to C. Which block is the head now? (Type its letter.)","input":["c","block c"],"hint":"Compare the subtrees of B and C again.","why":"B’s subtree falls to 96 ETH (two votes on B, one on D) and C rises to 128 ETH, so the rule steps to C, and nothing is built on C."},
+  {"q":"In the starting tree, C has three votes and B has two. Why does the head run through B?","a":["B’s subtree includes the two votes for D","B was proposed in an earlier slot than C","B comes first in alphabetical order","Votes for C arrived too late to count"],"why":"The rule weighs subtrees, not single blocks: 2 votes on B plus 2 on D is 128 ETH against 96 ETH for C. Age and names play no part unless the weights are equal."},
+  {"q":"Validator 5 voted for C. Later it votes for D. How are its votes counted?","a":["Only the vote for D counts","Both votes count, 32 ETH each","Only the first vote counts","Neither counts any more"],"why":"LMD means latest message driven: a new vote replaces the old one, so C loses 32 ETH and D gains it. Counting both would let a validator vote twice."},
+  {"q":"From the starting tree you add block E on C, and E becomes the head. Then you press <strong>End the slot</strong> without moving a vote. What is the head?","a":["D again","Still E","C","A"],"why":"E was the head only through the boost: 96 + 102.4 = 198.4 ETH against 128. When the slot ends the boost is gone, C’s subtree is back at 96 ETH and B’s 128 ETH wins. A new block needs real votes to stay the head."},
+  {"q":"From the starting tree, validator 8 moves its vote from A to C. Now B and C both have 128 ETH. What does the simulator do?","a":["It breaks the tie by a fixed rule, here the later letter","It keeps the old head until one side is heavier","It declares two heads until the next slot","It asks the proposer of the next slot to decide"],"why":"Every node must reach the same head from the same votes, so ties are broken by a fixed rule (on mainnet, the higher block hash). Here C wins and becomes the head."},
+  {"q":"A node runs the fork-choice rule. Where does it start walking?","a":["At the last justified checkpoint","At the genesis block","At the newest block it received","At the block with the most votes"],"why":"Starting at the last justified checkpoint keeps the head on top of what two-thirds of the stake already agreed on. The block with the most direct votes need not even be on the heaviest branch."},
+  {"q":"An exchange wants to be certain a deposit can never be reorged out. What should it wait for?","a":["The deposit’s block to be finalized","The block to receive the proposer boost","One more block built on top","Its block to be the head for a full slot"],"why":"The head can still change while votes move. Only finalized blocks are out of reach of the fork-choice rule; the boost lasts one slot and proves nothing."},
+  {"q":"A proposer publishes its block late, hoping to replace the next slot’s block. That next block arrives on time. Why does the late one usually lose?","a":["The on-time block gets extra weight from the proposer boost","Late blocks are invalid and rejected","Late proposers are slashed at once","The later slot number always wins"],"why":"The boost adds 40% of a committee’s weight to the block that arrived on time, so a late rival needs far more votes to beat it. A late block is still valid, and being late is not slashable."}
+]</script></div>

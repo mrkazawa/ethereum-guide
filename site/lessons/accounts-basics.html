@@ -1,0 +1,68 @@
+<p class="tldr">Ethereum’s state is a list of accounts, each with a balance and a nonce, and paying someone lowers one number and raises another.</p>
+
+<h2>An account is an entry in the state</h2>
+<p>Every <g-t>account</g-t> has an <g-t>address</g-t>, a number written as <code>0x</code> plus 40 characters, like <code>0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf</code>. Under that address the state stores two numbers:</p>
+<ul>
+  <li><strong><g-t>Balance</g-t>:</strong> how much <g-t>ether</g-t> the account owns.</li>
+  <li><strong><g-t>Nonce</g-t>:</strong> how many transactions the account has sent.</li>
+</ul>
+
+<h2>Two kinds of account</h2>
+<figure class="fig"><svg viewBox="0 0 480 164" role="img" aria-label="Two accounts side by side. The externally owned account has a balance of 5 ETH, nonce 0, no code and no storage, and a private key signs for it. The contract account has a balance of 0.03 ETH, nonce 1, code and storage, and its code decides what it does">
+<rect class="bx" x="1" y="1" width="228" height="130" rx="3"/>
+<text class="b" x="13" y="24">Externally owned account</text>
+<text class="t2" x="13" y="52">balance</text><text class="mono" x="217" y="52" text-anchor="end">5 ETH</text>
+<text class="t2" x="13" y="74">nonce</text><text class="mono" x="217" y="74" text-anchor="end">0</text>
+<text class="t2" x="13" y="96">code</text><text class="mut" x="217" y="96" text-anchor="end">none</text>
+<text class="t2" x="13" y="118">storage</text><text class="mut" x="217" y="118" text-anchor="end">none</text>
+<text class="sm" x="1" y="154"><tspan class="tac b">A private key</tspan> signs for it</text>
+<rect class="bx" x="251" y="1" width="228" height="130" rx="3"/>
+<text class="b" x="263" y="24">Contract account</text>
+<text class="t2" x="263" y="52">balance</text><text class="mono" x="467" y="52" text-anchor="end">0.03 ETH</text>
+<text class="t2" x="263" y="74">nonce</text><text class="mono" x="467" y="74" text-anchor="end">1</text>
+<text class="t2" x="263" y="96">code</text><text class="mono tac b" x="467" y="96" text-anchor="end">a program</text>
+<text class="t2" x="263" y="118">storage</text><text class="mono tac b" x="467" y="118" text-anchor="end">its data</text>
+<text class="sm" x="251" y="154"><tspan class="tac b">Its code</tspan> decides what it does</text>
+</svg><figcaption>Both kinds have a balance and a nonce; only a contract account has code and storage.</figcaption></figure>
+<p>An <g-t k="eoa">externally owned account</g-t> belongs to whoever knows its <g-t>private key</g-t>. It is the only kind that can start a transaction. How a key becomes an address: <a data-l="keys-address"></a>.</p>
+<p>A <g-t>contract account</g-t> has no key. Its code runs when someone calls it: <a data-l="contracts-basics"></a>.</p>
+
+<h2>Ether and wei</h2>
+<p>Balances are stored in <g-t>wei</g-t>, the smallest unit of ether, as whole numbers:</p>
+<p style="text-align:center;font-family:var(--mono);color:var(--text)">1 ETH = 1,000,000,000,000,000,000 wei</p>
+<p>That is a 1 with 18 zeros. So 0.5 ETH is stored as 500,000,000,000,000,000 wei, and no fractions are ever needed. More on units: <a data-l="hex"></a>.</p>
+
+<h2>Balances, not coins</h2>
+<p>There are no coin objects anywhere in Ethereum. When Alice pays Bob 1 ETH, every node subtracts 1 ETH from Alice’s balance and adds 1 ETH to Bob’s. Nothing travels.</p>
+
+<h2>The nonce stops replays</h2>
+<p>An account’s nonce starts at 0. Each transaction carries a nonce too, and a node applies it only if the two match. Then the account’s nonce goes up by 1.</p>
+<p>So a signed transaction works exactly once. Anyone can copy it and send it again, but its nonce is used up and every node rejects it.</p>
+
+<div data-widget="account-ledger"></div>
+
+<div class="tip"><p>Send 1 ETH from Alice to Bob, then press <strong>Replay last transaction</strong>. Next try to send 9 ETH, and then pick Shop as the sender.</p></div>
+
+<p>What else an account stores: <a data-l="account-state"></a>.</p>
+
+<div class="key">
+  <ul>
+    <li>An account is an address with a balance and a nonce.</li>
+    <li>Externally owned accounts are controlled by a private key; contract accounts by their code.</li>
+    <li>Balances are whole numbers of wei: 1 ETH = 10<sup>18</sup> wei.</li>
+    <li>A payment changes two balances. No coin moves.</li>
+    <li>The nonce counts sent transactions, so each signed transaction runs once.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"Alice’s nonce is 0. She sends three transactions and all three are applied. What is her nonce now?","input":["3","three"],"why":"The nonce goes up by 1 for each transaction the account sends: 0 → 1 → 2 → 3. It counts her transactions, not her ether."},
+  {"q":"An account’s balance is stored as 1,500,000,000,000,000,000 wei. How many ETH is that?","input":["1.5","1.5 eth","1.5eth","1,5"],"hint":"1 ETH is a 1 with 18 zeros, in wei.","why":"1 ETH = 1,000,000,000,000,000,000 wei, so this is 1.5 ETH. Storing wei means the state only ever holds whole numbers."},
+  {"q":"Bob’s nonce is 0. Alice sends him 1 ETH and it is applied. What is Bob’s nonce afterwards?","input":["0","zero"],"why":"Only sending a transaction raises the nonce. Bob received ether, so his balance changed and his nonce stayed 0."},
+  {"q":"In the ledger Alice holds 5 ETH and signs a payment of 9 ETH to Bob. What happens?","a":["Rejected: no balance and no nonce changes","Bob receives 5 ETH and Alice still owes 4","Alice’s balance becomes −4 ETH","Applied, and Alice’s nonce goes up by 1"],"why":"A balance can never go below zero, so every node rejects the transaction before changing anything. Since it was never applied, the nonce stays where it was."},
+  {"q":"Alice’s payment with nonce 0 was applied. Mallory copies that signed transaction and sends it again. What do the nodes do?","a":["Reject it: Alice’s account now expects nonce 1","Apply it: the signature is still valid","Apply it, but take the ether from Mallory","Reject it: only Alice may send to the network"],"why":"The signature is still valid, which is exactly why the nonce is needed. The account has moved on to nonce 1, so a transaction carrying nonce 0 can never run again."},
+  {"q":"In the ledger, sending from Shop fails. Why?","a":["A contract account has no key to sign with","Shop’s balance is 0 ETH","Shop’s nonce is 1 instead of 0","Contract accounts cannot hold ether"],"why":"Every transaction must be signed with a private key, and a contract account has none. The zero balance is not the reason: it fails even for an amount of 0."},
+  {"q":"Alice pays Bob 1 ETH. What do the nodes actually do?","a":["Lower Alice’s balance by 1 ETH and raise Bob’s by 1 ETH","Move a coin with a serial number from Alice to Bob","Send a file from Alice’s wallet to Bob’s wallet","Destroy Alice’s ether and create new ether for Bob"],"why":"Ether is a number in each account, not an object. A payment is two changes to numbers in the state; nothing is transferred between devices."},
+  {"q":"Alice’s account is at nonce 2. She signs a transaction that carries nonce 4. What happens when it reaches a node?","a":["Not applied: the account expects nonce 2","It is applied and her nonce jumps to 5","It is applied twice so that the gap is filled","It is applied and her nonce stays at 2"],"why":"A node applies a transaction only if its nonce equals the account’s nonce. That forces an account’s transactions to run in order, with no gaps."},
+  {"q":"Which statement is true for both kinds of account?","a":["It has a balance and a nonce","It is controlled by a private key","It contains code that can run","It can start a transaction itself"],"why":"Every account has a balance and a nonce. Keys belong only to externally owned accounts, code only to contract accounts, and only a key can start a transaction."}
+]</script></div>

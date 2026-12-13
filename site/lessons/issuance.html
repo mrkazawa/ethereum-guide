@@ -1,0 +1,53 @@
+<p class="tldr">New ether is issued to validators and every base fee is burned; the supply grows or shrinks depending on which flow is larger.</p>
+
+<h2>In: issuance</h2>
+<p>Since the Merge, the only new ether is what validators earn. <g-t>Issuance</g-t> depends on one number, the total stake:</p>
+<p style="text-align:center;font-family:var(--mono);color:var(--text)">issuance per year ≈ 166 × √(total staked ETH)</p>
+<p>With 40 million ETH staked that is about 1.05 million ETH a year. Because of the square root, four times the stake only doubles the issuance.</p>
+
+<h2>Out: the burn</h2>
+<p>Every transaction pays the <g-t>base fee</g-t> for each unit of gas it uses, and that ether is destroyed (<a data-l="fee-market"></a>).</p>
+<p>At a base fee of 1 gwei, a block that uses 30 million gas burns 0.03 ETH. A year has 2,628,000 slots, so that pace burns 78,840 ETH a year.</p>
+<figure class="fig"><svg viewBox="0 0 480 142" role="img" aria-label="Issuance adds new ether to the supply as validator rewards. The burn removes ether: every base fee. Tips and withdrawals move ether between owners and leave the supply unchanged">
+<defs><marker id="ah-sup" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path class="ah" d="M0 0L8 4L0 8z"/></marker></defs>
+<text class="b" x="10" y="52">issuance</text><text class="t2" x="10" y="72">+ new ether</text><text class="t2" x="10" y="92">for validators</text>
+<path class="ln" d="M112 64H166" marker-end="url(#ah-sup)"/>
+<rect class="bx2" x="170" y="36" width="140" height="56" rx="3"/><text class="b" x="240" y="69" text-anchor="middle">ether supply</text>
+<path class="ln" d="M310 64H364" marker-end="url(#ah-sup)"/>
+<text class="b" x="372" y="52">burn</text><text class="t2" x="372" y="72">− every</text><text class="t2" x="372" y="92">base fee</text>
+<text class="t2" x="240" y="130" text-anchor="middle">tips and withdrawals move ether: the supply stays the same</text>
+</svg><figcaption>Only two flows change how much ether exists; everything else moves it from one owner to another.</figcaption></figure>
+
+<h2>Net change</h2>
+<p>Net change = issuance − burn. When blocks are busy and the base fee is high, more is burned than issued and the supply shrinks. When fees are low, it grows.</p>
+
+<div data-widget="supply-sim"></div>
+
+<div class="tip"><p>At 0.07 gwei the burn is about 5,500 ETH a year against 1.05 million issued. Raise <strong>Average base fee</strong> until the verdict flips: with 30 million gas per block the supply is flat at 13.33 gwei.</p></div>
+
+<h2>The numbers so far</h2>
+<p>Under proof of work, miners were paid 5 ETH per block, then 3, then 2. The Merge replaced that with validator rewards and cut issuance by about 90%.</p>
+<p>About 120.5 million ETH existed at the Merge and about 122.3 million in December 2026. The supply grew because scaling moved activity to rollups and pushed base fees very low (<a data-l="rollups"></a>).</p>
+<p>A <g-t>withdrawal</g-t> does not create ether. It pays out stake and rewards that were already counted when they were issued.</p>
+
+<div class="key">
+  <ul>
+    <li>Issuance: new ether for validators, about 166 × √(total staked ETH) per year.</li>
+    <li>Burn: every base fee is destroyed. Tips are not.</li>
+    <li>Net change = issuance − burn: high fees shrink the supply, low fees grow it.</li>
+    <li>The Merge cut issuance by about 90%.</li>
+    <li>Withdrawals move existing ether; they create none.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"A block uses 30,000,000 gas at a base fee of 1 gwei. How many ETH does it burn?","input":["0.03","0.03 eth",".03","0.030"],"hint":"1 gwei = 0.000000001 ETH","why":"30,000,000 gas × 1 gwei = 30,000,000 gwei = 0.03 ETH. Over the 2,628,000 slots of a year that pace adds up to 78,840 ETH."},
+  {"q":"The total stake grows from 10 million to 40 million ETH. By what factor does yearly issuance grow?","input":["2","2x","x2","double","twice","two","doubles"],"hint":"Issuance follows the square root of the stake.","why":"√4 = 2: four times the stake doubles the issuance, from about 525,600 to 1,051,200 ETH a year. Each validator’s share is halved."},
+  {"q":"In the simulator, 40 million ETH is staked and blocks use 30 million gas. The base fee averages 20 gwei for a year. What happens to the supply?","a":["It shrinks","It grows","It stays exactly flat","It cannot be told from these numbers"],"why":"The break-even base fee for these settings is 13.33 gwei. At 20 gwei the burn (about 1.58 million ETH) is larger than the issuance (about 1.05 million ETH)."},
+  {"q":"A transaction pays a base fee of 5 gwei and a tip of 2 gwei per gas. Which part reduces the supply?","a":["Only the base fee","Only the tip","Both the base fee and the tip","Neither: fees go to validators"],"why":"The base fee is burned. The tip is paid to the block’s proposer, so that ether still exists."},
+  {"q":"A validator withdraws 5 ETH of rewards to its withdrawal address. How does the total supply change?","a":["It does not change","It grows by 5 ETH","It shrinks by 5 ETH","It grows by the base reward of that epoch"],"why":"The 5 ETH was added to the supply when it was issued as rewards. A withdrawal only moves it to an ordinary account."},
+  {"q":"About 120.5 million ETH existed at the Merge and about 122.3 million in December 2026. Why did the supply grow?","a":["Base fees fell very low, so the burn dropped below issuance","The issuance formula was raised after the Merge","Proof-of-work block rewards were switched back on","Withdrawals created new ether for stakers"],"why":"Issuance stayed tied to √(total stake), but activity moved to rollups and the base fee fell, so little was burned. Withdrawals pay out ether that already existed."},
+  {"q":"With the same stake, the average gas used per block doubles from 30 million to 60 million. What happens to the base fee at which the supply is flat?","a":["It halves","It doubles","It stays the same","It rises by 12.5%"],"why":"Burn = base fee × gas used. With twice the gas, half the base fee burns the same amount: 13.33 gwei becomes 6.67 gwei."},
+  {"q":"Twice as much ether gets staked. What happens to issuance?","a":["Total issuance rises, issuance per validator falls","Total issuance and issuance per validator both double","Total issuance stays fixed and is split more ways","Total issuance falls, because rewards per ETH fall"],"why":"Total issuance grows with √(stake), about 1.41 times here, while the stake doubled. So more ether is issued in all, but less per staked ETH."},
+  {"q":"In the simulator at 0.07 gwei and 30 million gas per block, about how much ether is burned per year?","a":["About 5,500 ETH","About 78,840 ETH","About 550,000 ETH","About 1.05 million ETH"],"why":"0.07 × 78,840 ETH (the burn at 1 gwei) is about 5,519 ETH, tiny next to the 1.05 million ETH issued. That is the low-fee situation in which the supply grows."}
+]</script></div>

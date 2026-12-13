@@ -1,0 +1,74 @@
+<p class="tldr">A signature proves that the holder of a private key approved one exact message, and in Ethereum the signature alone is enough to work out who signed.</p>
+
+<h2>Signing</h2>
+<p>Ethereum accounts sign with <g-t>ECDSA</g-t> on the secp256k1 curve. The message itself is never signed, only its 32-byte Keccak-256 hash, called z. With private key d:</p>
+<ol class="steps">
+  <li>Pick a secret one-time number k and compute the point R = k·G.</li>
+  <li>r is the x coordinate of R.</li>
+  <li>s = (z + r·d) / k, computed mod n, the number of points on the curve.</li>
+</ol>
+<p>The <g-t>signature</g-t> is the pair (r, s): two 32-byte numbers. Only someone who knows d can compute s, and s gives d away to nobody as long as k stays secret.</p>
+
+<h2>Recover instead of verify</h2>
+<p>Most systems send the public key along and check the signature against it. Ethereum sends no public key. Anyone can compute it from the signature: Q = (s·R − z·G) / r.</p>
+<p>One thing is missing: r is only the x coordinate of R, and two points on the curve share that x, one with an even y and one with an odd y. So an Ethereum signature carries one extra bit, the <g-t>y parity</g-t>, that says which point to use. That makes 65 bytes.</p>
+
+<figure class="fig"><svg viewBox="0 0 480 150" role="img" aria-label="The message hash z, the numbers r and s, and the y parity bit go into ecrecover, which outputs the public key; the last 20 bytes of its Keccak-256 hash are the signer’s address">
+<defs><marker id="ah-rec" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect x="10" y="12" width="150" height="32" rx="3" class="bx"/>
+<text x="85" y="33" text-anchor="middle" class="t">z: message hash</text>
+<rect x="10" y="59" width="150" height="32" rx="3" class="bx"/>
+<text x="85" y="80" text-anchor="middle" class="t">r and s</text>
+<rect x="10" y="106" width="150" height="32" rx="3" class="bx"/>
+<text x="85" y="127" text-anchor="middle" class="t">y parity: 0 or 1</text>
+<rect x="204" y="47" width="104" height="56" rx="3" class="bx2"/>
+<text x="256" y="80" text-anchor="middle" class="mono b">ecrecover</text>
+<path d="M160 28L201 60" class="ln" marker-end="url(#ah-rec)"/>
+<path d="M160 75H201" class="ln" marker-end="url(#ah-rec)"/>
+<path d="M160 122L201 90" class="ln" marker-end="url(#ah-rec)"/>
+<rect x="352" y="12" width="118" height="32" rx="3" class="bx"/>
+<text x="411" y="33" text-anchor="middle" class="t">public key Q</text>
+<path d="M308 62L349 34" class="ln" marker-end="url(#ah-rec)"/>
+<path d="M446 44V103" class="ln" marker-end="url(#ah-rec)"/>
+<text x="438" y="70" text-anchor="end" class="t2 sm">Keccak-256,</text>
+<text x="438" y="88" text-anchor="end" class="t2 sm">last 20 bytes</text>
+<rect x="352" y="106" width="118" height="32" rx="3" class="bx acs"/>
+<text x="411" y="127" text-anchor="middle" class="t b">address</text>
+</svg><figcaption>Nothing on the left names the signer, yet the address comes out on the right.</figcaption></figure>
+
+<p>This operation is <g-t>ecrecover</g-t>. It is why a <g-t>transaction</g-t> has no “from” field and carries no public key: every node recovers the sender from the signature. You will do that with real transactions in <a data-l="tx-signing"></a>.</p>
+
+<div data-widget="ecdsa-lab"></div>
+
+<p>The left side signs with the toy private key 1; the right side recovers <code>0x7E5F…5Bdf</code>, the same address. Press <strong>Change one character</strong>: the recovered address becomes <code>0x76Ae…0eF0</code>, with nothing in common. Undo it and press <strong>Flip y parity</strong> to get the other candidate key.</p>
+
+<div class="warn">
+  <p>Recovery does not fail on a wrong message: it returns some other address. A signature proves something only when the recovered address equals the one you expected.</p>
+</div>
+
+<h2>Two rules that keep keys safe</h2>
+<p><strong>Never reuse k.</strong> Two signatures made with the same k have the same r, and anyone who sees both can solve for the private key. Wallets compute k from the key and the message hash, so a new message always gets a new k.</p>
+<p><strong>Keep s low.</strong> If (r, s) is a valid signature, so is (r, n − s) with the parity flipped, and anyone can make the second from the first. A transaction is valid only with s in the lower half of its range. This is the <g-t k="low-s">low-s rule</g-t>, and it leaves each signature exactly one accepted form.</p>
+
+<div class="key">
+  <ul>
+    <li>Sign the Keccak-256 hash with the private key and a one-time k: you get r and s.</li>
+    <li>One more bit, the y parity, lets anyone recover the public key and the address.</li>
+    <li>So transactions carry no sender and no public key, only r, s and y parity.</li>
+    <li>Always compare the recovered address with the expected one.</li>
+    <li>Reusing k leaks the private key. Only low s is accepted.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"How many bytes is an Ethereum signature: r, s and the y parity together?","input":["65"],"hint":"r and s are 32 bytes each.","why":"32 + 32 + 1 = 65 bytes. Without the parity byte it would be 64, but then the signer could not be recovered with certainty."},
+  {"q":"You keep the message, r and s fixed and try both values of y parity. How many different addresses can come out in total?","input":["2","two"],"hint":"How many curve points have x = r?","why":"Two points share the x coordinate r, and each leads to one public key and one address. The parity bit picks the signer’s; the other is an unrelated address."},
+  {"q":"In the lab, “Pay Bob 1 ETH” is signed with toy key 1. On the right you change the message to “Pay Bob 9 ETH” and keep r, s and y parity. What happens?","a":["A different address is recovered","An error: the signature cannot be recovered","The same address, marked as invalid","An address that differs in one digit"],"why":"A new message has a new hash z, and Q = (s·R − z·G) / r then gives a completely different public key. Recovery itself does not fail; only the comparison with the expected address does."},
+  {"q":"Why does an Ethereum transaction have no “from” field?","a":["Nodes recover it from the signature","The sender is looked up from the nonce","The network keeps the sender private","The public key is sent in its place"],"why":"ecrecover turns the hash and (r, s, y parity) into the public key, and its hash gives the address. A separate “from” or public key would only repeat what the signature already fixes."},
+  {"q":"A contract calls ecrecover on a signature, gets an address back and concludes “the signature is valid”. What is the mistake?","a":["It did not compare the address","ecrecover only works for transactions","It should have recovered twice and compared","An address can only be recovered once"],"why":"Recovery returns some address for almost any input. The proof is the match between the recovered address and the one that was supposed to sign."},
+  {"q":"Two signatures from one account, for two different messages, have the same r. What does that tell an observer?","a":["k was reused, so the private key can be computed","Both messages had the same hash","The account signed with the low-s rule","Nothing: r is the same for every signature of a key"],"why":"r is the x coordinate of k·G, so equal r means equal k. With two equations and the same k, the private key d can be solved for."},
+  {"q":"In the lab you switch to <strong>Random k</strong> and sign the same message again. What changes?","a":["r and s change; the address stays the same","Nothing: a message has only one signature","The address changes, because k is part of the key","Only the y parity can change"],"why":"A new k gives a new point R, so r and s are new, but both signatures come from the same private key and recover the same address."},
+  {"q":"A signed transaction arrives with s in the upper half of its range. What do nodes do?","a":["Reject it: only low s is valid","Accept it: the math still checks out","Replace s with n − s and accept it","Recover the sender with flipped parity"],"why":"Since the low-s rule, a transaction is valid only with s in the lower half. The upper-half twin passes the math, which is exactly why it had to be banned."},
+  {"q":"What exactly does ECDSA sign in Ethereum?","a":["The 32-byte hash of the message","The message text, byte by byte","The signer’s address and the message","The public key of the receiver"],"why":"The signing math works on one number z, the 32-byte hash. Because of the avalanche effect, changing any byte of the message changes z completely."},
+  {"q":"Why is r alone not enough to find the point R during recovery?","a":["Two curve points share that x","r is only half of the x coordinate","R is secret, like k","r was reduced to 20 bytes"],"why":"The curve is symmetric, so every x has two points, mirror images with y and −y. The y parity bit says which one the signer used."}
+]</script></div>

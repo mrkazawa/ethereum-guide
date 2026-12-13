@@ -1,0 +1,66 @@
+<p class="tldr">An address has no built-in check against typos, so EIP-55 hides one in its capital letters: a hash of the address decides which letters are upper case.</p>
+
+<h2>Every typo is a valid address</h2>
+<p>An <g-t>address</g-t> is 20 bytes, written as 40 <g-t>hex</g-t> characters. Any 40 hex characters are an address. Change one character and you have another address, almost certainly one that nobody holds a key for.</p>
+<p>Ether sent there is lost for good. The protocol has no way to tell a typo from a real address.</p>
+
+<h2>The rule</h2>
+<p><g-t>EIP-55</g-t> adds a check without adding a single character. It only changes the case of the letters a to f.</p>
+<ol class="steps">
+  <li>Write the address in lower case, without <code>0x</code>.</li>
+  <li>Hash those 40 characters, as text, with <g-t>Keccak-256</g-t>.</li>
+  <li>Put the hash’s first 40 hex digits under the address. Where the address has a letter and the hash digit below it is <strong>8 or more</strong>, write the letter in upper case.</li>
+</ol>
+<p>Digits 0 to 9 have no upper case, so they stay as they are.</p>
+
+<figure class="fig"><svg viewBox="0 0 440 150" role="img" aria-label="Characters 17 to 21 of the address of private key 1 are 5, d, 5, d, f; the hash digits under them are 8, 1, 6, b, 2; only the d above hash digit b becomes a capital D">
+<text x="0" y="38" class="t2">address</text><text x="0" y="78" class="t2">hash digit</text><text x="0" y="124" class="t2">result</text>
+<g class="bx"><rect x="118" y="18" width="48" height="30" rx="3"/><rect x="182" y="18" width="48" height="30" rx="3"/><rect x="246" y="18" width="48" height="30" rx="3"/><rect x="310" y="18" width="48" height="30" rx="3"/><rect x="374" y="18" width="48" height="30" rx="3"/></g>
+<g class="bx2"><rect x="118" y="58" width="48" height="30" rx="3"/><rect x="182" y="58" width="48" height="30" rx="3"/><rect x="246" y="58" width="48" height="30" rx="3"/><rect x="374" y="58" width="48" height="30" rx="3"/></g>
+<rect x="310" y="58" width="48" height="30" rx="3" class="acs ac"/>
+<g class="bx"><rect x="118" y="104" width="48" height="30" rx="3"/><rect x="182" y="104" width="48" height="30" rx="3"/><rect x="246" y="104" width="48" height="30" rx="3"/><rect x="374" y="104" width="48" height="30" rx="3"/></g>
+<rect x="310" y="104" width="48" height="30" rx="3" class="acs ac"/>
+<g text-anchor="middle" class="mono">
+<text x="142" y="38">5</text><text x="206" y="38">d</text><text x="270" y="38">5</text><text x="334" y="38">d</text><text x="398" y="38">f</text>
+<text x="142" y="78">8</text><text x="206" y="78">1</text><text x="270" y="78">6</text><text x="334" y="78" class="mono b">b</text><text x="398" y="78">2</text>
+<text x="142" y="124">5</text><text x="206" y="124">d</text><text x="270" y="124">5</text><text x="334" y="124" class="mono b">D</text><text x="398" y="124">f</text>
+</g>
+</svg><figcaption>Characters 17 to 21 of the address of private key 1: the first d sits over a 1 and stays small, the second sits over b (11) and becomes D, and the 5 over an 8 is a digit, so nothing happens.</figcaption></figure>
+
+<div data-widget="checksum-lab"></div>
+
+<div class="tip"><p>Press <strong>Change one character</strong>. The hash of the whole text changes, so several capitals are suddenly wrong, not just one. Then press <strong>Make lower case</strong>: the check is gone.</p></div>
+
+<h2>What a wallet does with it</h2>
+<ul>
+  <li><strong>Mixed case that fits the hash:</strong> accepted. This is a <g-t>checksum address</g-t>.</li>
+  <li><strong>Mixed case that does not fit:</strong> rejected. Something was mistyped.</li>
+  <li><strong>All lower case (or all upper case):</strong> accepted, because there is nothing to check. A typo passes unnoticed.</li>
+</ul>
+<p>The case exists only in the text. On chain an address is 20 bytes, so <code>0x7e5f…</code> and <code>0x7E5F…</code> are the same account.</p>
+
+<h2>How much it catches</h2>
+<p>Each letter carries one bit of check; digits carry none. The address of private key 1 has 13 letters, so a random wrong address with letters in the same places passes with a chance of 1 in 2<sup>13</sup> = 8,192.</p>
+<p>An average address has 15 letters. EIP-55 itself puts the chance that a randomly mistyped address still passes at about 0.0247%.</p>
+
+<div class="key">
+  <ul>
+    <li>An address alone has no check: every 40 hex characters are valid.</li>
+    <li>EIP-55: hash the lower-case address text; a letter is upper case when its hash digit is 8 or more.</li>
+    <li>Wallets reject mixed case that fails. All lower case has no protection.</li>
+    <li>The capitals are only in the text. The 20 bytes are the same.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"In the checksum checker, load the address of key 1 and change its last character from <code>f</code> to <code>e</code>. How many letters now have the wrong case?","input":["5","five"],"hint":"Edit the last character in the address field and read the status line.","why":"The widget reports 5 of 13. One changed character gives a new hash for the whole text, so capitals far from the typo no longer fit."},
+  {"q":"What is the smallest hash digit (as a decimal number) that turns the letter above it into a capital?","input":["8","eight"],"hint":"Hex digits run from 0 to 15.","why":"A letter is upper case when its hash digit is 8 or more, which is half of the 16 possible digits. So each letter is a capital with a chance of one half."},
+  {"q":"An address contains 9 letters a-f and 31 digits. How many of its characters carry checksum information?","input":["9","nine"],"hint":"Which characters can change case?","why":"Only letters have an upper case, so only the 9 letters carry a check bit. The 31 digits look the same whatever the hash says."},
+  {"q":"The address has the character <code>5</code> at a position where the hash digit is <code>f</code>. How is that character written?","a":["As 5: a digit has no upper case","As F, copied from the hash","As 5 with a mark for upper case","As D, which is 5 plus 8"],"why":"The hash only decides the case of letters. A digit stays as it is, and nothing from the hash is copied into the address."},
+  {"q":"What exactly goes into Keccak-256 in step 2 of the rule?","a":["The 40 lower-case characters, as text","The 20 bytes of the address","The address with 0x, in mixed case","The public key behind the address"],"why":"The hash is taken over the 40 ASCII characters in lower case, without 0x. Hashing the 20 raw bytes gives a different result and a wrong checksum."},
+  {"q":"You paste an address in all lower case into a wallet that follows EIP-55. What happens?","a":["It is accepted, with no check possible","It is rejected, as the capitals are missing","The wallet restores the capitals and checks them","It is accepted, and a typo would still be caught"],"why":"All lower case carries no checksum, so there is nothing to test and a typo passes. The wallet cannot restore capitals and then check them: it would be checking against its own output."},
+  {"q":"You mistype one character of a checksum address and the widget marks five letters as wrong, most of them far from the typo. Why?","a":["One changed character changes the whole hash","The typo shifted the other letters by one place","Five characters were mistyped, not one","Each letter is checked against its neighbor"],"why":"The hash covers the whole text, so one changed character gives 40 new hash digits. About half of the letters then need a different case."},
+  {"q":"Alice sends ether to <code>0x7e5f…5bdf</code>, Bob sends to <code>0x7E5F…5Bdf</code>, the same characters in different case. Where does the ether go?","a":["Both payments reach the same account","To two accounts with different keys","Alice’s payment fails on chain","Bob’s goes through, Alice’s is burned"],"why":"On chain an address is 20 bytes and has no case. The capitals exist only in the text, as a check for the person or wallet reading it."},
+  {"q":"An address happens to consist of 40 digits and no letters. What can EIP-55 do for it?","a":["Nothing: there is no letter to carry a check","Protect it fully through the hash","Add capitals to the 0x in front","Append two extra check characters"],"why":"The checksum lives only in the case of letters, and EIP-55 never adds characters. An all-digit address has no protection at all."},
+  {"q":"A wallet shows “invalid checksum” for an address you copied from an email. What is the right move?","a":["Get the address again from its owner","Convert it to lower case and send","Send a small amount to test it first","Swap the case of the letters until it passes"],"why":"A failed checksum means some character is wrong, and lower-casing only removes the warning, not the typo. A test payment to a mistyped address is lost as well."}
+]</script></div>

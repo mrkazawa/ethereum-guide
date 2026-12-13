@@ -1,0 +1,61 @@
+<p class="tldr">A validator is a key pair with at least 32 ETH locked behind it: it is paid for proposing and attesting, and the pay per validator falls as more ether is staked.</p>
+
+<h2>Becoming a validator</h2>
+<p>A <g-t>validator</g-t> is not a person or a machine. It is a key pair with a deposit behind it.</p>
+<ol class="steps">
+  <li>Create a signing key. Validators sign with <g-t k="bls">BLS</g-t> keys, not with the keys of ordinary accounts.</li>
+  <li>Send at least 32 ETH to the <g-t>deposit contract</g-t> at <code>0x00000000219ab540356cBB839Cbe05303d7705Fa</code>, together with the validator’s public key and its <g-t>withdrawal credentials</g-t>.</li>
+  <li>Wait in the activation queue. At most 256 ETH of new <g-t>stake</g-t> is activated per <g-t>epoch</g-t>.</li>
+  <li>Do the job: attest once per epoch and propose a block when picked (<a data-l="slots-epochs"></a>).</li>
+</ol>
+
+<h2>Two keys</h2>
+<figure class="fig"><svg viewBox="0 0 480 176" role="img" aria-label="A deposit of at least 32 ETH names two things: the public key of a signing key, which stays online and signs duties but cannot move the ether, and a withdrawal address, whose key can stay offline and which receives every payout">
+<defs><marker id="ah-val" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path class="ah" d="M0 0L8 4L0 8z"/></marker></defs>
+<rect class="bx2" x="130" y="8" width="220" height="36" rx="3"/><text class="b" x="240" y="31" text-anchor="middle">Deposit: 32 ETH or more</text>
+<path class="ln" d="M180 44V70" marker-end="url(#ah-val)"/><path class="ln" d="M300 44V70" marker-end="url(#ah-val)"/>
+<rect class="bx" x="10" y="72" width="220" height="96" rx="3"/>
+<text class="b" x="22" y="94">Signing key (BLS)</text><text class="t2" x="22" y="116">public key in the deposit</text><text class="t2" x="22" y="136">stays online, signs duties</text><text class="t2" x="22" y="156">cannot move the ether</text>
+<rect class="bx" x="250" y="72" width="220" height="96" rx="3"/>
+<text class="b" x="262" y="94">Withdrawal address</text><text class="t2" x="262" y="116">set in the deposit</text><text class="t2" x="262" y="136">its key can stay offline</text><text class="t2" x="262" y="156">receives every payout</text>
+</svg><figcaption>The key that works all day cannot touch the money, and the key that owns the money never has to be online.</figcaption></figure>
+<p>A thief with only the signing key cannot withdraw anything. They can sign contradictory messages, though, and get the validator slashed (<a data-l="slashing"></a>).</p>
+
+<h2>32 to 2,048 ETH</h2>
+<p>Rewards and voting weight follow the <g-t>effective balance</g-t>: the balance in whole ETH, up to a cap.</p>
+<p>Since 2025 one validator can hold up to 2,048 ETH and compound: its rewards stay staked and earn rewards too. Validators with the older kind of credentials stay capped at 32 ETH, and anything above that is paid out to the withdrawal address automatically.</p>
+
+<h2>The pay</h2>
+<p>If a validator does every duty, it earns its <strong>base reward</strong> each epoch, in <g-t>gwei</g-t>:</p>
+<p style="text-align:center;font-family:var(--mono);color:var(--text)">effective balance × 64 ÷ √(total staked)</p>
+<p>With 40 million ETH staked that is 320 gwei per staked ETH: 10,240 gwei per epoch for 32 ETH, or 0.84 ETH a year (2.63%). With 10 million ETH staked it is twice as much. The network pays a high rate only when it has few validators.</p>
+
+<div data-widget="staking-calc"></div>
+
+<div class="tip"><p>Drag <strong>Total staked</strong> from 40 to 10 million: the rate doubles. Then lower <strong>Your uptime</strong> below 40% and watch the yearly reward turn negative.</p></div>
+
+<h2>Leaving, and pools</h2>
+<p>A validator leaves through an exit queue. Then its whole balance is paid to the withdrawal address. Both queues are rate-limited, so the validator set can only change slowly.</p>
+<p>Most ether is staked through pools or <g-t>liquid staking</g-t>, where an operator runs validators for many depositors: convenient, and a concern because it gathers many validators under few operators.</p>
+
+<div class="key">
+  <ul>
+    <li>Validator = BLS signing key + deposit of at least 32 ETH + withdrawal address.</li>
+    <li>The signing key does the work; only the withdrawal address receives ether.</li>
+    <li>One validator can hold up to 2,048 ETH. Rewards scale with effective balance.</li>
+    <li>Base reward per epoch = effective balance × 64 ÷ √(total staked): more stake, lower rate.</li>
+    <li>Entering and leaving go through rate-limited queues.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"With 40 million ETH staked, the base reward is 320 gwei per staked ETH per epoch. What is the base reward per epoch, in gwei, of a validator with an effective balance of 100 ETH?","input":["32000","32000 gwei","32000gwei"],"hint":"effective balance × gwei per ETH","why":"100 × 320 = 32,000 gwei. The base reward grows in step with the effective balance, so the rate of return is the same for small and large validators."},
+  {"q":"In the calculator, set <strong>Total staked</strong> to 10 million ETH and <strong>Your stake</strong> to 32 ETH. What base reward per epoch does it show, in gwei?","input":["20480","20480 gwei","20480gwei"],"hint":"It is twice the value at 40 million.","why":"√(10 million ETH in gwei) = 100,000,000, so each ETH earns 64,000,000,000 ÷ 100,000,000 = 640 gwei, and 32 × 640 = 20,480."},
+  {"q":"The total stake grows from 10 million to 40 million ETH. What happens to the yearly rate of return of one validator?","a":["It halves","It drops to a quarter","It stays the same","It doubles"],"why":"The reward scales with 1 ÷ √(total staked). Four times the stake means √4 = 2 times smaller rewards, not 4 times: 5.26% becomes 2.63%."},
+  {"q":"An attacker steals a validator’s signing key but not the key of its withdrawal address. What can they do?","a":["Sign contradictory votes and get it slashed","Withdraw the stake to their own address","Point the withdrawals at a new address","Nothing at all: the signing key alone is useless"],"why":"The signing key signs duties, so it can also sign two conflicting messages, which is slashable. It cannot move ether: payouts only go to the withdrawal address set in the deposit."},
+  {"q":"A validator with the older, 32 ETH-capped credentials has a balance of 32.4 ETH. What happens to the extra 0.4 ETH?","a":["It is paid out to the withdrawal address","It raises the effective balance to 32.4 ETH","It stays locked until the validator exits","It is burned, because 32 ETH is the limit"],"why":"Capped validators cannot compound: the excess is paid out automatically. Only validators with compounding credentials keep rewards staked, up to 2,048 ETH."},
+  {"q":"In the calculator a validator is online only 30% of the time. What does its yearly reward look like?","a":["Negative: penalties outweigh the rewards","Positive: 30% of the full reward","Zero: it earns nothing and loses nothing","Gone: it is slashed for being offline too often"],"why":"A missed duty is penalized, not just unpaid, so below about 40% uptime the balance shrinks. Being offline is never slashed; slashing is only for contradictory signatures."},
+  {"q":"A deposit of 32 ETH is sent from address X. It names public key P and, in the withdrawal credentials, address W. Where is the stake paid when the validator exits?","a":["To W","To X","To the address derived from P","To the deposit contract, to be claimed"],"why":"Payouts go to the address in the withdrawal credentials. The sender of the deposit has no special role, and P is a BLS signing key that controls no account."},
+  {"q":"Two validators do every duty perfectly: one has 32 ETH, the other 2,048 ETH. How do their consensus rewards compare?","a":["Same rate of return; the larger earns 64 times the ether","The larger one earns a higher rate of return","The smaller one earns a higher rate of return","They earn the same amount of ether per epoch"],"why":"The base reward is effective balance × a per-ETH amount, so ether earned scales with the stake (2,048 ÷ 32 = 64) and the percentage is identical."},
+  {"q":"10,000 validators want to exit at the same moment. What happens?","a":["They leave gradually through the rate-limited exit queue","They all leave in the next epoch","The exits are refused until others join","They leave at once but forfeit their rewards"],"why":"Exits pass through a queue with a limit per epoch, so the validator set can only change slowly. Nothing is forfeited by waiting, and no replacement is needed."}
+]</script></div>

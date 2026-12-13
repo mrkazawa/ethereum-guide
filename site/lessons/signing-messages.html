@@ -1,0 +1,73 @@
+<p class="tldr">A wallet can sign a message that never goes on chain: anyone can recover the signer’s address from it, which proves control of an account for free and can also authorize moving tokens.</p>
+
+<h2>Signing without a transaction</h2>
+<p>A <g-t>signature</g-t> is math on a hash (<a data-l="signatures"></a>). It needs no network and costs no gas.</p>
+<p>That is also a danger. If a wallet signed any 32 bytes a website handed it, the site could hand it the hash of a real transaction. So wallets sign messages only in fixed formats that can never be a transaction.</p>
+
+<h2>Text: personal_sign</h2>
+<p>For plain text the wallet uses <g-t>personal_sign</g-t>. It does not hash the message alone. It hashes:</p>
+<pre>0x19 "Ethereum Signed Message:\n" length message</pre>
+<p>For the message <code>hi</code> that is 1 + 25 + 1 + 2 = 29 bytes: the byte 0x19, the fixed text with its line break, the length written as the text <code>2</code>, and the message. No valid transaction starts with these bytes, so this signature cannot be replayed as one.</p>
+
+<div data-widget="message-signer"></div>
+
+<div class="tip"><p>The message is already signed. Change one character of it: the signature now recovers an unrelated address. Press <strong>Sign</strong> to sign the new text.</p></div>
+
+<h2>Sign in with your wallet</h2>
+<ol class="steps">
+  <li>A site shows you a text with a one-time code.</li>
+  <li>Your wallet displays the text, and you sign it.</li>
+  <li>The site recovers the address from the hash and the signature (<g-t>ecrecover</g-t>). If it is your address, you are logged in.</li>
+</ol>
+<p>No password, no transaction, no gas. The one-time code makes an old signature useless for a new login.</p>
+
+<h2>Structured data: EIP-712</h2>
+<p>Apps often need more than text: an amount, a spender, a deadline. With <g-t>EIP-712</g-t> the wallet shows these as named fields and signs this hash:</p>
+
+<figure class="fig"><svg viewBox="0 0 460 196" role="img" aria-label="The signed digest is Keccak-256 of three parts: the two bytes 19 01, the 32-byte domain separator made from name, version, chain ID and contract, and the 32-byte struct hash made from the message type and its field values">
+<defs><marker id="ah-712" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<g text-anchor="middle">
+<text x="175" y="16" class="t2 sm">name, version,</text><text x="175" y="33" class="t2 sm">chain ID, contract</text>
+<text x="360" y="16" class="t2 sm">message type</text><text x="360" y="33" class="t2 sm">and field values</text>
+<rect x="10" y="64" width="70" height="46" rx="3" class="bx"/><text x="45" y="84" class="mono">19 01</text><text x="45" y="102" class="mut sm">2 bytes</text>
+<rect x="90" y="64" width="170" height="46" rx="3" class="acs ac"/><text x="175" y="84" class="b">domain separator</text><text x="175" y="102" class="mut sm">32 bytes</text>
+<rect x="270" y="64" width="180" height="46" rx="3" class="bx"/><text x="360" y="84" class="b">struct hash</text><text x="360" y="102" class="mut sm">32 bytes</text>
+<rect x="170" y="150" width="120" height="36" rx="3" class="bx2"/><text x="230" y="173" class="b">Keccak-256</text>
+<text x="380" y="173" class="t2 sm">digest to sign</text>
+</g>
+<g class="ln" marker-end="url(#ah-712)"><path d="M175 40V61"/><path d="M360 40V61"/><path d="M230 126V147"/><path d="M290 168H326"/></g>
+<path d="M10 116V126H450V116" class="ln"/>
+</svg><figcaption>The domain separator is in every digest, so a signature made for one app on one chain fits nowhere else.</figcaption></figure>
+
+<p>The <g-t>domain separator</g-t> is a hash of the app’s name, its version, the <g-t>chain ID</g-t> and the contract’s address. The struct hash covers the message type and every field value.</p>
+<p>A common use is a <g-t>permit</g-t>: you sign “this spender may move this many of my tokens until this deadline”, and someone else puts the signature on chain and pays the gas (<a data-l="tokens"></a>). Exchange orders work the same way.</p>
+
+<div data-widget="message-signer" data-opts='{"tab":"typed"}'></div>
+
+<div class="tip"><p>Change the chain ID from 1 to 10. The domain separator changes, so the signature made for chain 1 no longer recovers the signer.</p></div>
+
+<h2>Read what you sign</h2>
+<div class="warn"><p>A signature can move funds without any transaction from you. A permit costs you no gas and changes nothing on chain when you sign it, yet whoever holds it can take the tokens it names. Check the spender, the amount and the deadline, and refuse to sign a bare hash you cannot read.</p></div>
+
+<div class="key">
+  <ul>
+    <li>Signing a message needs no transaction and no gas.</li>
+    <li>personal_sign hashes 0x19 + “Ethereum Signed Message:\n” + length + message, which can never be a transaction.</li>
+    <li>Recovering the address from the signature proves control of the account: that is wallet login.</li>
+    <li>EIP-712: digest = keccak256(0x19 0x01 ‖ domain separator ‖ struct hash); the domain stops replay on another app or chain.</li>
+    <li>A signed permit can move tokens. Read before you sign.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"You sign the message <code>hello</code> (5 bytes) with personal_sign. How many bytes does the wallet hash?","input":["32"],"hint":"1 byte 0x19, 25 bytes of fixed text, the length as text, then the message.","why":"1 + 25 + 1 + 5 = 32: the length is written as the one character “5”. The lesson’s example <code>hi</code> gives 29 the same way."},
+  {"q":"In the widget’s text tab, the signature of the starting message ends with the byte v. What is v as a decimal number?","input":["28","1c"],"hint":"The last byte of the 65 is shown in hex. v is 27 or 28.","why":"The last byte is 1c, which is 28. v tells the recovery which of two possible public keys is meant."},
+  {"q":"How many bytes go into Keccak-256 to make an EIP-712 digest?","input":["66"],"hint":"Add the three parts of the figure.","why":"2 bytes (19 01) + 32 (domain separator) + 32 (struct hash) = 66, whatever the size of the message, because both parts are hashes."},
+  {"q":"You sign a text in the widget, then change one character of the message without signing again. What does recovery give?","a":["A different, unrelated address","An error: invalid signature","The signer’s address, as before","The signer’s address with one changed digit"],"why":"Recovery always returns some address; for other bytes it is an unrelated one. That mismatch, not an error, is how a verifier sees the message was changed."},
+  {"q":"Why does personal_sign put a prefix in front of the message before hashing?","a":["So the signed bytes can never be a transaction","So the message stays secret from the site","So the signature is shorter than 65 bytes","So the wallet can pay the gas for signing"],"why":"With the prefix, the signed bytes cannot be a valid transaction, so a site cannot trick you into signing one as a “message”. Signing never encrypts anything and costs no gas."},
+  {"q":"A site logs you in after you sign its text. How does it know the signature is from your account?","a":["It recovers the address from the signature","It asks a node for your private key","It finds your signature in a recent block","It compares the signature with your password"],"why":"Hash plus signature give back the signer’s address, and only the key holder can make a signature that recovers to it. Nothing goes on chain and no key is shared."},
+  {"q":"An attacker copies the signature you used to log in yesterday and sends it to the site today. Why does this fail?","a":["Today’s text has a new one-time code","Signatures expire after 24 hours","The site stored your key yesterday","The chain rejects a reused signature"],"why":"The site asks for a signature over a text with a fresh code, and the old signature recovers a different address for that text. Signatures carry no clock, and the chain is not involved."},
+  {"q":"You signed a permit for a token on chain 1. Someone submits the same signature to the same contract address on chain 10. What happens?","a":["It recovers another address and is rejected","It works: the contract address is the same","It works, but only for half the amount","It is rejected because the gas was not paid"],"why":"The chain ID is part of the domain separator, so the digest on chain 10 is different and the signature recovers a stranger. Try it in the typed-data tab."},
+  {"q":"A site asks you to sign a permit: spender = an address you don’t know, value = your whole balance. “It’s free, no gas,” it says. What is true?","a":["Free to sign, yet the spender can take the tokens","Harmless, because no transaction is sent","Harmless until you also pay the gas","Dangerous only if the deadline has passed"],"why":"Signing costs nothing, but the holder of a permit can put it on chain and then move the tokens. A passed deadline would make it useless, not dangerous."},
+  {"q":"Who pays the gas when a permit is used?","a":["Whoever submits it on chain","The signer, at the moment of signing","Nobody: permits run off chain","The token contract"],"why":"Signing is off chain and free. Using the permit is a normal transaction, paid by the account that sends it, usually the app or the spender."}
+]</script></div>

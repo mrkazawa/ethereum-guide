@@ -1,0 +1,75 @@
+<p class="tldr">Gas measures the work a transaction causes: you pay for every byte you send and every step the code runs, up to a limit you set yourself.</p>
+
+<h2>A unit of work</h2>
+<p><g-t>Gas</g-t> is not a currency. It counts work: each byte and each operation has a fixed gas cost, the same on every node.</p>
+<p>The fee is <strong>gas used × price per gas</strong>. The price is in <g-t>gwei</g-t> and moves with demand (<a data-l="fee-market"></a>). The gas numbers on this page do not move.</p>
+
+<h2>Before any code runs: intrinsic gas</h2>
+<p>A transaction is charged for its own bytes before it does anything. This entry price is the <g-t>intrinsic gas</g-t>.</p>
+<table>
+  <thead><tr><th>For</th><th>Gas</th></tr></thead>
+  <tbody>
+    <tr><td>Every transaction</td><td>21,000</td></tr>
+    <tr><td>Each zero byte of data</td><td>4</td></tr>
+    <tr><td>Each other byte of data</td><td>16</td></tr>
+    <tr><td>Creating a contract</td><td>32,000, plus 2 per 32-byte word of <g-t>init code</g-t></td></tr>
+    <tr><td><g-t>Access list</g-t></td><td>2,400 per address, 1,900 per storage key</td></tr>
+  </tbody>
+</table>
+<p>A plain ether transfer has no data, so it costs exactly 21,000. The <a data-l="tx-anatomy">USDT transfer</a> carries 68 bytes of <g-t>calldata</g-t>, 40 of them zero: 21,000 + 40 × 4 + 28 × 16 = 21,608.</p>
+
+<div data-widget="gas-calc"></div>
+
+<div class="tip"><p>Pick <strong>Plain transfer</strong>, then type <code>00</code> into the data box, then <code>ff</code>. Watch which row of the table grows.</p></div>
+
+<h2>Then the code runs</h2>
+<p>If “to” is a contract, its code now runs and every <g-t>opcode</g-t> adds to the bill. Adding two numbers costs 3 gas. Writing a new value into <g-t>storage</g-t> costs 22,100, because every node must keep it forever.</p>
+<p>You can step through code and watch the gas counter in <a data-l="evm"></a>.</p>
+
+<h2>The gas limit is your cap</h2>
+<p>The sender chooses the <g-t>gas limit</g-t>: the most gas the transaction may use. Three cases:</p>
+<ol class="steps">
+  <li><strong>It uses less.</strong> You pay only for the gas used. The rest is never charged.</li>
+  <li><strong>It needs more.</strong> The transaction runs <g-t>out of gas</g-t>. Everything it changed is undone, but the fee for the whole limit is still paid: the nodes did the work.</li>
+  <li><strong>The limit is below the intrinsic gas.</strong> The transaction is not valid and is never included.</li>
+</ol>
+
+<figure class="fig"><svg viewBox="0 0 460 176" role="img" aria-label="Two bars to scale. With a limit of 100,000 gas and code that needs 60,000, the sender pays for 60,000 and 40,000 is never charged. With a limit of 50,000 and the same code, all 50,000 is paid and the changes are undone.">
+<text class="t2" x="10" y="16">Limit 100,000 · the code needs 60,000</text>
+<rect class="acs ac" x="10" y="26" width="240" height="30" rx="2"/><text class="sm" x="20" y="46">60,000 used: paid</text>
+<rect class="bx dash" x="250" y="26" width="160" height="30" rx="2"/><text class="sm t2" x="260" y="46">40,000 not charged</text>
+<text class="t2" x="10" y="100">Limit 50,000 · the code needs 60,000</text>
+<rect class="acs ac" x="10" y="110" width="200" height="30" rx="2"/><text class="sm" x="20" y="130">50,000 used: paid</text>
+<path class="ln dash" d="M250 104V146"/>
+<text class="sm t2" x="258" y="130">would need 60,000</text>
+<text class="sm b" x="10" y="164">Out of gas at the limit: every change is undone.</text>
+</svg><figcaption>A limit that is too high costs nothing extra; a limit that is too low loses the whole fee.</figcaption></figure>
+
+<p>There are two ceilings above every sender’s limit. All transactions in one block together may use 60,000,000 gas. One transaction may use at most 16,777,216 (2<sup>24</sup>).</p>
+
+<h2>A floor for data-heavy transactions</h2>
+<p>Since 2025 (EIP-7623) a transaction pays at least 21,000 plus 10 gas per <g-t k="calldata floor">token</g-t> of data. A zero byte is 1 token, any other byte is 4.</p>
+<p>A contract call that does real work uses more gas than that anyway. The floor only bites when a transaction carries a lot of data and runs almost no code, which keeps the largest possible block small.</p>
+<div class="tip"><p>Pick <strong>1,000 data bytes</strong>: the intrinsic gas is 37,000, but the floor lifts the bill to 61,000.</p></div>
+
+<div class="key">
+  <ul>
+    <li>Fee = gas used × price per gas. Gas costs are fixed; the price moves.</li>
+    <li>Intrinsic gas: 21,000, plus 4 per zero byte and 16 per other byte of data.</li>
+    <li>Running contract code costs gas per opcode on top.</li>
+    <li>Unused gas is not charged. Out of gas undoes everything and still costs the whole limit.</li>
+    <li>Block limit 60,000,000 gas; one transaction at most 16,777,216.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"A transaction calls a contract with 15 bytes of data: 10 zero bytes and 5 others. What is its intrinsic gas?","input":["21120","21120 gas"],"hint":"21,000 + zero bytes × 4 + other bytes × 16","why":"21,000 + 10 × 4 + 5 × 16 = 21,000 + 40 + 80 = 21,120. A zero byte costs a quarter of any other byte."},
+  {"q":"A plain ether transfer is included at a price of 2 gwei per gas. What is the fee in gwei?","input":["42000","42000 gwei","42000gwei"],"hint":"A plain transfer always uses the same amount of gas.","why":"21,000 gas × 2 gwei = 42,000 gwei (0.000042 ETH). The amount of ether being sent plays no part in the fee."},
+  {"q":"You set a gas limit of 100,000 and the transaction uses 60,000. How much gas do you pay for?","a":["60,000","100,000","40,000","21,000"],"why":"The limit is only a cap. You pay for the gas used, and the unused 40,000 is never charged."},
+  {"q":"A contract call with a gas limit of 50,000 runs out of gas. What is the result?","a":["Its changes are undone, and the fee for 50,000 gas is paid","Its changes up to that point stay, and 50,000 gas is paid","Its changes are undone, and the whole fee is returned","It waits in the mempool until the sender raises the limit"],"why":"Out of gas reverts everything the transaction did, but the nodes already did the work, so the fee is kept. Nothing is half-applied."},
+  {"q":"In the calculator, <strong>1,000 data bytes</strong> shows intrinsic gas 37,000 but a smallest valid gas limit of 61,000. What causes the gap?","a":["The floor of 10 gas per token of data","The 32,000 charge for creating a contract","The 16,777,216 cap for one transaction","An access list added by the preset"],"why":"1,000 non-zero bytes are 4,000 tokens, so the floor is 21,000 + 40,000 = 61,000. With almost no code to run, the floor is higher than the normal bill."},
+  {"q":"Which data costs more intrinsic gas?","a":["10 bytes of ff: 160 gas against 128","32 zero bytes: 512 gas against 160","Neither: every byte costs 16 gas","32 zero bytes: more bytes always cost more"],"why":"Zero bytes cost 4 gas, so 32 of them cost 128. Ten non-zero bytes cost 10 × 16 = 160. The number of bytes alone does not decide."},
+  {"q":"A wallet sends a plain transfer with a gas limit of 20,000. What happens?","a":["It is not valid and is never included","It is included, fails, and 20,000 gas is paid","It is included and the network adds the missing gas","It is included but sends a smaller amount"],"why":"The limit must cover at least the intrinsic gas of 21,000. A transaction that cannot even pay its entry price is rejected before it reaches a block."},
+  {"q":"A transaction would need 20,000,000 gas. The block gas limit is 60,000,000. Can it be included?","a":["No: one transaction may use at most 16,777,216","Yes: it fits into one block three times","Yes, but only in an otherwise empty block","Yes, if its tip is high enough"],"why":"Besides the block limit there is a cap per transaction of 2²⁴ = 16,777,216 gas. No fee can buy more than that."},
+  {"q":"A transaction creates a contract from 64 bytes of init code. How much gas does the creation add, on top of the base 21,000 and the data bytes?","input":["32004","32004 gas"],"hint":"32,000 plus 2 per 32-byte word","why":"64 bytes are 2 words of 32 bytes: 32,000 + 2 × 2 = 32,004. The data bytes themselves are charged separately at 4 or 16 gas each."}
+]</script></div>

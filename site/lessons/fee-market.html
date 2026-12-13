@@ -1,0 +1,72 @@
+<p class="tldr">The protocol sets one base fee per gas for each block, raising it after a full block and lowering it after an empty one; the base fee is burned and only the tip goes to the proposer.</p>
+
+<h2>One price per block</h2>
+<p>Every block has a <g-t>base fee</g-t>: a price per gas that each transaction in it must pay. Nobody bids for it. The protocol computes it from the block before (<g-t>EIP-1559</g-t>).</p>
+<p>The rule aims at the <g-t>gas target</g-t>, half the block gas limit: 30,000,000 of 60,000,000.</p>
+<ol class="steps">
+  <li><strong>Block exactly at the target:</strong> the base fee stays.</li>
+  <li><strong>Fuller than the target:</strong> it rises. A completely full block adds 12.5%.</li>
+  <li><strong>Emptier than the target:</strong> it falls. An empty block takes off 12.5%.</li>
+</ol>
+<p>In between, the step is proportional: change = base fee × (gas used − target) ÷ target ÷ 8.</p>
+<p>Real numbers: block 26,620,797 used only 4,723,328 gas at a base fee of 68,382,153 wei (0.068 gwei). That is 84% below the target, so the next block’s base fee is 61,180,182 wei, 10.5% lower.</p>
+
+<div data-widget="basefee-sim"></div>
+
+<div class="tip"><p>Press <strong>Spike: 5 full blocks</strong> and watch the fee climb. Then pull the slider to 20% and press <strong>Add 10</strong>.</p></div>
+
+<p>One step is small, but steps multiply. Six full blocks in a row, 72 seconds, double the base fee: 1.125<sup>6</sup> ≈ 2.03. High demand prices itself out within minutes.</p>
+
+<h2>What a transaction pays</h2>
+<p>A transaction names two numbers, both per gas: a <g-t>max fee</g-t> and a max <g-t>priority fee</g-t> (the tip).</p>
+<ul>
+  <li>It pays the base fee plus the tip.</li>
+  <li>It never pays more than the max fee. If base fee + tip would be higher, the tip shrinks.</li>
+  <li>If the base fee alone is above the max fee, it cannot be included. It waits in the <g-t>mempool</g-t> until the base fee falls.</li>
+</ul>
+<table>
+  <thead><tr><th>Base fee</th><th>Max fee 2, tip 0.1 (gwei)</th><th>Pays per gas</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Included</td><td>1.1 = 1 burned + 0.1 tip</td></tr>
+    <tr><td>1.95</td><td>Included, tip cut</td><td>2 = 1.95 burned + 0.05 tip</td></tr>
+    <tr><td>2.1</td><td>Waits</td><td>Nothing yet</td></tr>
+  </tbody>
+</table>
+
+<figure class="fig"><svg viewBox="0 0 460 150" role="img" aria-label="A bar to scale for a max fee of 2 gwei at a base fee of 1 gwei: 1 gwei is burned, 0.1 gwei is the tip for the proposer, and the remaining 0.9 gwei is never charged.">
+<text class="t2" x="10" y="16">Max fee 2 gwei per gas, base fee 1 gwei</text>
+<rect class="bx2" x="10" y="28" width="210" height="36" rx="2"/><text x="22" y="51">base fee 1</text>
+<rect class="acf" x="220" y="28" width="21" height="36"/>
+<rect class="bx dash" x="241" y="28" width="189" height="36" rx="2"/><text class="t2" x="253" y="51">0.9 not charged</text>
+<path class="ln" d="M115 64V90"/><text class="sm" x="115" y="108" text-anchor="middle">burned: gone for everyone</text>
+<path class="ln ac" d="M230 64V118"/><text class="sm" x="230" y="136" text-anchor="middle"><tspan class="tac b">tip 0.1</tspan> to the block’s proposer</text>
+</svg><figcaption>Drawn to scale: a high max fee is only a ceiling, and the tip is the thin slice the proposer keeps.</figcaption></figure>
+
+<p>So a wallet can set the max fee well above the current base fee to stay includable during a spike, and still pay only the going rate. The real <a data-l="tx-anatomy">USDT transfer</a> allowed 94,042,116 wei and paid 68,382,162: the base fee plus its 9-wei tip.</p>
+
+<h2>Burned, not paid</h2>
+<p>The base fee part of every fee is <g-t k="burn">burned</g-t>: that ether stops existing. Only the tip goes to the <g-t>proposer</g-t> of the block.</p>
+<p>If proposers received the base fee, they could fill their own blocks with fake transactions to push the price up at no cost. Because the base fee is destroyed, stuffing a block costs real ether.</p>
+<p>What the burn does to the total supply: <a data-l="issuance"></a>.</p>
+
+<div class="key">
+  <ul>
+    <li>Base fee: set by the protocol per block, from how full the previous block was against the 30,000,000 target.</li>
+    <li>It moves at most 12.5% per block, up or down.</li>
+    <li>A transaction pays base fee + tip, capped by its max fee; below the base fee it waits.</li>
+    <li>The base fee is burned. The tip goes to the proposer.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"The base fee is 16 gwei and the block is completely full. What is the next block’s base fee in gwei?","input":["18","18 gwei","18gwei"],"hint":"A full block adds 12.5%.","why":"16 × 1.125 = 18 gwei. A full block is twice the target, which gives the largest step the rule allows."},
+  {"q":"A transaction has a max fee of 30 gwei and a tip of 2 gwei. The base fee is 20 gwei. How many gwei per gas does it pay?","input":["22","22 gwei","22gwei"],"why":"Base fee + tip = 20 + 2 = 22 gwei. The max fee of 30 is only a ceiling; the other 8 gwei are never charged."},
+  {"q":"Max fee 30 gwei, tip 2 gwei, and the base fee is 29 gwei. How much does the proposer get per gas?","a":["1 gwei","2 gwei","29 gwei","Nothing"],"why":"The total may not pass the max fee, so only 30 − 29 = 1 gwei is left for the tip. The 29 gwei base fee is burned, not paid to the proposer."},
+  {"q":"Your transaction has a max fee of 30 gwei. The base fee rises to 31 gwei. What happens to it?","a":["It waits until the base fee is 30 gwei or less","It is included and pays 31 gwei","It is included, but without a tip","It is deleted and must be signed again"],"why":"A transaction cannot be included while the base fee is above its max fee, and it is never charged more than it signed for. It stays valid and waits."},
+  {"q":"A block uses exactly 30,000,000 gas of the 60,000,000 limit. What does the base fee do?","a":["It stays the same","It rises by 12.5%","It falls by 12.5%","It rises by 6.25%"],"why":"30,000,000 is the target, half the limit. The base fee only moves when a block is above or below the target."},
+  {"q":"A block uses 45,000,000 gas of the 60,000,000 limit. How does the base fee change?","a":["It rises by 6.25%","It rises by 12.5%","It rises by 25%","It falls by 6.25%"],"why":"45M is halfway between the target and a full block, so the step is half of 12.5%: (45M − 30M) ÷ 30M ÷ 8 = 6.25%."},
+  {"q":"Who receives the base fee that a transaction pays?","a":["Nobody: it is burned","The proposer of the block","All validators, in equal shares","The contract that was called"],"why":"The base fee is destroyed, which removes the reason to inflate it. The proposer only gets the tip."},
+  {"q":"The base fee is 1 gwei. Five completely full blocks follow. About what is the base fee of the block after them?","a":["1.80 gwei","1.625 gwei","5 gwei","1.125 gwei"],"why":"Each full block multiplies the fee by 1.125, and 1.125⁵ ≈ 1.80. Adding 12.5% of the first value five times (1.625) forgets that the steps compound."},
+  {"q":"Why would a proposer lose money by filling its own block with fake transactions to raise the base fee?","a":["It would have to pay the burned base fee on them","The protocol detects fake transactions","The tip is capped at 12.5%","The base fee changes only once per epoch"],"why":"The base fee on every transaction is destroyed, including the proposer’s own. Nodes cannot tell a fake transaction from a real one; the burn makes the trick costly instead."},
+  {"q":"The base fee is steady. To be safe, a wallet sets the max fee to three times the base fee and a small tip. What does the transaction pay per gas?","a":["The base fee plus the tip","The full max fee","The max fee minus the tip","Twice the base fee"],"why":"The max fee is a ceiling, not a bid. The transaction pays the block’s base fee plus its tip, and the room above that is never charged."}
+]</script></div>

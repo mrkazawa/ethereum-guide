@@ -1,0 +1,89 @@
+<p class="tldr">A Merkle Patricia trie stores key → value pairs so that one 32-byte root hash commits to all of them, and changing one value only rehashes the nodes on its path.</p>
+
+<h2>The problem</h2>
+<p>Ethereum’s <g-t>state</g-t> holds millions of accounts, and every block changes some of them. The <a data-l="block-header">block header</a> must commit to all of them with one 32-byte <g-t>state root</g-t>.</p>
+<p>Hashing the whole list again for every block would be far too slow. The <g-t>trie</g-t> is built so that one changed account costs only a handful of hashes.</p>
+
+<h2>A key is a path</h2>
+<ol class="steps">
+  <li>Split the key into <g-t k="nibble">nibbles</g-t>, one hex digit each. The key <code>do</code> is the bytes <code>64 6f</code>, so its nibbles are <code>6 4 6 f</code>.</li>
+  <li>Start at the root. Each nibble picks the next step down.</li>
+  <li>Keys that begin with the same nibbles share the beginning of the path. <code>dog</code> is <code>6 4 6 f 6 7</code>: it walks the path of <code>do</code>, then two steps more.</li>
+</ol>
+
+<h2>Three kinds of node</h2>
+<figure class="fig"><svg viewBox="0 0 480 206" role="img" aria-label="Three node layouts. Branch: 16 slots numbered 0 to f and a value slot. Extension: shared nibbles and one child. Leaf: the rest of the key and a value.">
+<text class="b" x="0" y="29">branch</text>
+<g class="mono"><rect class="bx" x="86" y="10" width="320" height="28" rx="2"/><path class="ln" stroke-width="1" d="M106 10v28M126 10v28M146 10v28M166 10v28M186 10v28M206 10v28M226 10v28M246 10v28M266 10v28M286 10v28M306 10v28M326 10v28M346 10v28M366 10v28M386 10v28"/>
+<text x="96" y="29" text-anchor="middle">0</text><text x="116" y="29" text-anchor="middle">1</text><text x="136" y="29" text-anchor="middle">2</text><text x="156" y="29" text-anchor="middle">3</text><text x="176" y="29" text-anchor="middle">4</text><text x="196" y="29" text-anchor="middle">5</text><text x="216" y="29" text-anchor="middle">6</text><text x="236" y="29" text-anchor="middle">7</text><text x="256" y="29" text-anchor="middle">8</text><text x="276" y="29" text-anchor="middle">9</text><text x="296" y="29" text-anchor="middle">a</text><text x="316" y="29" text-anchor="middle">b</text><text x="336" y="29" text-anchor="middle">c</text><text x="356" y="29" text-anchor="middle">d</text><text x="376" y="29" text-anchor="middle">e</text><text x="396" y="29" text-anchor="middle">f</text></g>
+<rect class="bx2" x="406" y="10" width="73" height="28" rx="2"/><text x="442" y="29" text-anchor="middle">value</text>
+<text class="t2" x="86" y="58">one slot per next nibble; a value if a key ends here</text>
+<text class="b" x="0" y="97">extension</text>
+<rect class="bx" x="86" y="78" width="160" height="28" rx="2"/><text x="166" y="97" text-anchor="middle">shared nibbles</text>
+<rect class="bx" x="246" y="78" width="160" height="28" rx="2"/><text x="326" y="97" text-anchor="middle">one child</text>
+<text class="t2" x="86" y="126">a stretch that every key below has in common</text>
+<text class="b" x="0" y="165">leaf</text>
+<rect class="bx" x="86" y="146" width="160" height="28" rx="2"/><text x="166" y="165" text-anchor="middle">rest of the key</text>
+<rect class="bx2" x="246" y="146" width="160" height="28" rx="2"/><text x="326" y="165" text-anchor="middle">value</text>
+<text class="t2" x="86" y="194">the end of one key’s path</text>
+</svg><figcaption>A branch is a list of 17 items; an extension and a leaf are lists of 2.</figcaption></figure>
+<ul>
+  <li>A <g-t>branch node</g-t> is a fork: the next nibble chooses one of 16 slots.</li>
+  <li>An <g-t>extension node</g-t> skips a stretch of nibbles in one step, instead of a row of branches with one used slot each.</li>
+  <li>A <g-t>leaf node</g-t> ends the path and holds the value.</li>
+</ul>
+
+<h2>Nodes point by hash</h2>
+<p>A slot does not hold the child itself. It holds the <g-t k="keccak-256">Keccak-256</g-t> hash of the child’s <g-t>RLP</g-t> bytes.</p>
+<p>Change a value and its leaf gets a new hash. The slot above must store that new hash, so that node changes too, and so on up to the root. Nodes off the path keep their hashes.</p>
+<p>One exception: a node whose RLP is shorter than 32 bytes is stored in its parent as it is, since a hash would not be shorter.</p>
+
+<div data-widget="trie-lab"></div>
+
+<div class="tip"><p>The example holds <code>do</code>, <code>dog</code>, <code>doge</code> and <code>horse</code>, with root <code>5991bb8c…</code>. Insert <code>dot</code> → <code>point</code> and count the outlined nodes. Then remove <code>horse</code> and look at the top of the tree.</p></div>
+
+<p>The root depends only on the pairs stored, not on the order they went in. <strong>Empty the trie</strong> shows the root of no pairs at all, <code>56e81f17…</code>, a value you will meet in every account without storage.</p>
+
+<h2>Leaf or extension? The first nibble says</h2>
+<p>A leaf and an extension are both lists of two items. <g-t>Hex-prefix</g-t> encoding tells them apart: one extra nibble in front of the path, plus a <code>0</code> nibble when needed to fill whole bytes.</p>
+<table>
+  <thead><tr><th>First nibble</th><th>Node</th><th>Nibbles in the path</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td><code>0</code></td><td>Extension</td><td>Even</td><td><code>6f</code> → <code>00 6f</code></td></tr>
+    <tr><td><code>1</code></td><td>Extension</td><td>Odd</td><td><code>6</code> → <code>16</code></td></tr>
+    <tr><td><code>2</code></td><td>Leaf</td><td>Even</td><td><code>6f727365</code> → <code>20 6f 72 73 65</code></td></tr>
+    <tr><td><code>3</code></td><td>Leaf</td><td>Odd</td><td><code>5</code> → <code>35</code></td></tr>
+  </tbody>
+</table>
+<p>All four examples are in the widget: click a node to read its bytes.</p>
+
+<h2>Four tries</h2>
+<ul>
+  <li><strong>State trie:</strong> <code>keccak256(address)</code> → the account (<a data-l="account-state"></a>). Its root is <code>stateRoot</code>.</li>
+  <li><strong>Storage tries:</strong> one per contract, <code>keccak256(slot)</code> → value. Each root sits in its account as the <g-t>storage root</g-t>.</li>
+  <li><strong>Transactions trie</strong> and <strong>receipts trie:</strong> built for each block, keyed by position in the block. Their roots are in the header.</li>
+</ul>
+<p>Hashing the key first makes every path in the state exactly 64 nibbles long and spreads the keys evenly over the slots.</p>
+
+<div class="key">
+  <ul>
+    <li>A key is split into nibbles; each nibble is one step down from the root.</li>
+    <li>Branch = 16 slots and a value, extension = shared nibbles, leaf = rest of the key and the value.</li>
+    <li>A parent stores the Keccak-256 hash of its child’s RLP (or the child itself if under 32 bytes).</li>
+    <li>One changed value rehashes only its path; the root changes every time.</li>
+    <li>State, storage, transactions and receipts each have a trie; the header holds three of the roots.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"The key <code>dog</code> is the bytes <code>64 6f 67</code>. Write its nibbles.","input":["646f67","6,4,6,f,6,7"],"hint":"One hex digit per nibble.","why":"Each byte is two hex digits, so three bytes give the six nibbles 6 4 6 f 6 7. The trie walks them one at a time."},
+  {"q":"A leaf has one nibble left in its path: <code>5</code>. Which byte does hex-prefix encoding store for the path?","input":["35","0x35"],"hint":"First nibble: leaf or extension, odd or even.","why":"Leaf with an odd count has the first nibble 3, and the path nibble 5 fills the byte: 0x35. An even count would use 2 and a filler 0."},
+  {"q":"A branch node is a list of 17 items. How many of them can point to a child?","input":["16","sixteen"],"why":"One slot for each possible next nibble, 0 to f, makes 16. The 17th item is the value of a key that ends at this branch."},
+  {"q":"In the classic example you change the value of <code>horse</code> from <code>stallion</code> to <code>pony</code>. Which nodes get a new hash?","a":["The leaf, the branch above it and the root","Every node in the trie","Only the leaf that holds the value","The leaf and all other leaves"],"why":"A parent stores its child’s hash, so the change travels up the path: leaf, branch, root extension. The nodes for do, dog and doge are off that path and keep their hashes."},
+  {"q":"You empty the widget and insert the four classic pairs in reverse order. What is the root?","a":["The same root, 5991bb8c…","A different root: order is hashed in","The empty root, 56e81f17…","It depends on the last key inserted"],"why":"The shape of the trie follows from the keys alone, so the same pairs always give the same nodes and the same root. That is what lets every node agree on one state root."},
+  {"q":"In the classic example you remove <code>horse</code>. What happens at the top of the tree?","a":["The first branch goes away and the root extension grows to 646f","Nothing: only the horse leaf is removed","The branch stays with one used slot","The root becomes the empty root"],"why":"The first branch existed only because keys split there into 64… and 68…. With one side gone, all keys share 6 4 6 f, so one extension covers it. A branch with one used slot and no value is never kept."},
+  {"q":"The leaf for <code>doge</code> is 7 bytes of RLP. What does its parent store in the slot?","a":["Those 7 bytes as they are","The Keccak-256 hash of the 7 bytes","The first 7 bytes of its hash","The 7 bytes padded to 32"],"why":"A node under 32 bytes is stored inside its parent directly, because a 32-byte hash would be longer than the node. Nodes of 32 bytes or more are referred to by hash."},
+  {"q":"Why does the trie have extension nodes?","a":["To cross shared nibbles in one node","To hold the values of long keys","To mark where the trie ends","To keep the nodes in insertion order"],"why":"Without them, a stretch shared by all keys below would need one branch per nibble, each with a single used slot. Values live in leaves and branches, not in extensions."},
+  {"q":"Under which key is an account stored in the state trie?","a":["keccak256(address)","The address itself","The account’s public key","The account’s nonce"],"why":"State and storage tries hash the key first, which makes every path 64 nibbles long and spreads accounts evenly. The plain address is 40 nibbles and is not used as the path."},
+  {"q":"A contract changes one of its storage slots. Which roots change?","a":["Its storage root, and so the state root","Only its storage root","Only the transactions root","Every contract’s storage root"],"why":"The slot’s path in the contract’s storage trie is rehashed, giving a new storage root. That root is a field of the account, so the account’s leaf in the state trie changes, and the state root with it."}
+]</script></div>

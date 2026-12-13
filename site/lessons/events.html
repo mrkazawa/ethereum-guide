@@ -1,0 +1,74 @@
+<p class="tldr">A contract announces what happened by emitting logs: cheap records with searchable topics that apps can read and contracts cannot.</p>
+
+<h2>What a log holds</h2>
+<ul>
+  <li><strong>Address:</strong> the contract that emitted it. The <g-t>EVM</g-t> fills this in, so it cannot be faked.</li>
+  <li><strong>Topics:</strong> up to four 32-byte values. A <g-t>topic</g-t> is what you search by.</li>
+  <li><strong>Data:</strong> any number of bytes.</li>
+</ul>
+<p>Five opcodes write a <g-t>log</g-t>: LOG0 to LOG4. The digit is the number of topics.</p>
+<p>In <g-t>Solidity</g-t> a log is declared as an <g-t>event</g-t>:</p>
+<pre><code>event Transfer(address indexed from, address indexed to, uint256 value);</code></pre>
+<p>Topic 0 is the Keccak-256 hash of the signature <code>Transfer(address,address,uint256)</code>: <code>ddf252ad…f523b3ef</code>. Each <g-t k="indexed">indexed</g-t> parameter becomes the next topic. The rest is <g-t k="abi">ABI</g-t>-encoded into the data.</p>
+<p>The real USDT transfer from <a data-l="abi"></a> emitted exactly this: topic 1 is the sender, topic 2 the recipient, and the data is the amount, 39,600,000.</p>
+
+<h2>In receipts, not in the state</h2>
+<p>Logs are stored in the <g-t>receipt</g-t> of their transaction. No opcode reads a log, so a contract can never see one, not even its own.</p>
+<p>That makes them cheap: 375 gas, plus 375 per topic, plus 8 per byte of data. This Transfer costs 375 + 3 × 375 + 8 × 32 = 1,756 gas; one new storage slot costs 22,100.</p>
+<p>Wallets and explorers build balances and histories from logs. If a transaction reverts, its logs disappear with its other changes.</p>
+
+<h2>Finding logs with a bloom filter</h2>
+<p>To find every Transfer of one token, an app would have to read every receipt of every block. A <g-t>bloom filter</g-t> lets it skip most blocks: each <g-t>block header</g-t> carries 2,048 bits that summarize all logs of the block.</p>
+<p>The address of each log and each of its topics (never the data) set 3 bits:</p>
+<ol class="steps">
+  <li>Hash the item with Keccak-256.</li>
+  <li>Take the first three pairs of bytes of the hash.</li>
+  <li>The low 11 bits of each pair are a number from 0 to 2,047: the bit to set.</li>
+</ol>
+<figure class="fig"><svg viewBox="0 0 460 170" role="img" aria-label="The hash of the USDT contract address starts ab14 d688 02a7; the low 11 bits of these three pairs are 788, 1672 and 679, and those three bits are set in the 2,048-bit filter">
+<defs><marker id="ah-ev" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="t2" x="10" y="18">keccak256(USDT contract address) =</text>
+<rect class="bx acs" x="10" y="28" width="56" height="28" rx="2"/><text class="mono" x="38" y="47" text-anchor="middle">ab14</text>
+<rect class="bx acs" x="72" y="28" width="56" height="28" rx="2"/><text class="mono" x="100" y="47" text-anchor="middle">d688</text>
+<rect class="bx acs" x="134" y="28" width="56" height="28" rx="2"/><text class="mono" x="162" y="47" text-anchor="middle">02a7</text>
+<text class="mut" x="202" y="47">… 26 more bytes, not used</text>
+<path class="ln" d="M38 58V78" marker-end="url(#ah-ev)"/><path class="ln" d="M100 58V78" marker-end="url(#ah-ev)"/><path class="ln" d="M162 58V78" marker-end="url(#ah-ev)"/>
+<text class="mono b" x="38" y="98" text-anchor="middle">788</text><text class="mono b" x="100" y="98" text-anchor="middle">1672</text><text class="mono b" x="162" y="98" text-anchor="middle">679</text>
+<text class="t2" x="202" y="98">the low 11 bits of each pair</text>
+<rect class="bx" x="10" y="116" width="440" height="20" rx="2"/>
+<rect class="acf" x="89" y="116" width="3" height="20"/><rect class="acf" x="279" y="116" width="3" height="20"/><rect class="acf" x="303" y="116" width="3" height="20"/>
+<text class="mut" x="10" y="156">bit 2,047</text><text class="t2" x="230" y="156" text-anchor="middle">3 of 2,048 bits set</text><text class="mut" x="450" y="156" text-anchor="end">bit 0</text>
+</svg><figcaption>Each address or topic is hashed, and the first three byte pairs of the hash pick the three bits it sets.</figcaption></figure>
+<p>To ask “could this block hold a log from contract X?”, compute X’s three bits and look them up:</p>
+<ul>
+  <li><strong>One of them is 0:</strong> definitely not. Skip the block.</li>
+  <li><strong>All three are 1:</strong> maybe. Other items may have set the same bits, so the receipts must be read to be sure.</li>
+</ul>
+
+<div data-widget="log-lab"></div>
+
+<p>The widget starts with the real log and the real bloom of block 26,620,797. Change one character of <strong>to</strong>, then ask the bloom about the quick examples below it.</p>
+<p>In this block 484 of the 2,048 bits are set, so an item that is not there still passes the test about 1.3% of the time.</p>
+
+<div class="key">
+  <ul>
+    <li>A log = emitting address + up to 4 topics + data. Topic 0 is normally the hash of the event signature.</li>
+    <li>Logs live in receipts: apps read them, contracts cannot.</li>
+    <li>Cost: 375 gas + 375 per topic + 8 per data byte.</li>
+    <li>Every address and topic sets 3 of the 2,048 bloom bits in the block header.</li>
+    <li>A missing bit proves absence; three set bits only mean “maybe”.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"A contract emits a log with 2 topics and 64 bytes of data. What does the LOG2 cost in gas?","input":["1637","1637 gas"],"hint":"375 + 375 per topic + 8 per byte.","why":"375 + 2 × 375 + 8 × 64 = 375 + 750 + 512 = 1,637 gas."},
+  {"q":"How many topics does the log of <code>Transfer(address indexed from, address indexed to, uint256 value)</code> have, counting topic 0?","input":["3","three","3 topics"],"why":"Topic 0 is the hash of the signature, then one topic per indexed parameter: from and to. The value is not indexed and goes into the data."},
+  {"q":"The first byte pair of an item’s hash is <code>0803</code>. Its low 11 bits select which bloom bit? (decimal)","input":["3","bit 3","three"],"hint":"0x0803 = 2,051. Subtract 2,048.","why":"The low 11 bits are the pair modulo 2,048: 0x0803 = 2,051, and 2,051 − 2,048 = 3."},
+  {"q":"A contract wants to check whether it emitted a Transfer log in an earlier transaction. How can it?","a":["It cannot: no opcode reads logs","It reads the receipt of that transaction","It tests the bloom filter of that block","It calls itself with STATICCALL"],"why":"Logs live in receipts, outside the state, and the EVM has no instruction to read receipts or blooms. What a contract must remember goes into storage."},
+  {"q":"You test a token’s address against a block’s bloom and all three bits are set. What do you know?","a":["The block may hold its logs; the receipts must be read","The block certainly holds a log of this token","The block holds exactly three logs of this token","The block cannot hold a log of this token"],"why":"Other addresses and topics can set the same three bits, so set bits only mean maybe. Only a 0 bit gives a certain answer."},
+  {"q":"One of an item’s three bits is 0 in a block’s bloom. What follows?","a":["No log in the block has this item","The item appears, but in a reverted transaction","The item appears, but only in a log’s data","The item might be in the block"],"why":"Every address and topic in the block sets all three of its bits. If one is 0, the item cannot be there. Data never enters the bloom at all."},
+  {"q":"The amount of a Transfer is not indexed. Can a bloom filter find the blocks with a transfer of exactly 39,600,000 units?","a":["No: the data never enters the bloom","Yes: the amount sets three bits too","Yes, but only for round amounts","No: blooms only hold addresses"],"why":"Only the emitting address and the topics set bits. The amount is in the data, so you search by address or topic first and then read the logs. Topics are in the bloom as well as addresses."},
+  {"q":"A transaction emits a log and then reverts. What happens to the log?","a":["It disappears with the other changes","It stays as a record of the failure","It stays, but its topics are cleared","It moves to the next block"],"why":"A revert undoes everything the call did, including its logs. The receipt of a failed transaction has no logs."},
+  {"q":"In the widget you change one character of <strong>to</strong> and the verdict becomes “definitely not”. Which item’s bits moved?","a":["Topic 2","Topic 0","The address","The data"],"why":"The recipient is the second indexed parameter, so it is topic 2. Its hash changes completely and picks three new bits, one of which is 0 in the block."},
+  {"q":"Why do contracts record their history as logs instead of storage?","a":["A log costs far less gas than a storage slot","Logs can be read by other contracts for free","Logs are kept by nodes, storage is not","Storage cannot hold addresses"],"why":"The Transfer log costs 1,756 gas against 22,100 for a new slot. The price is that contracts cannot read logs at all."}
+]</script></div>

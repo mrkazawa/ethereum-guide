@@ -1,0 +1,74 @@
+<p class="tldr">A decentralized exchange pool holds two tokens and trades at whatever price keeps the product of its two reserves from falling.</p>
+
+<h2>A pool instead of a seller</h2>
+<p>An <g-t>AMM</g-t> has no order book and matches nobody. A contract holds reserves of two tokens, the <g-t>liquidity pool</g-t>, put there by liquidity providers. Anyone can swap one token for the other against it.</p>
+<p>The pool’s price is the ratio of its reserves. A pool with 1,000 ETH and 2,000,000 USD tokens prices ETH at 2,000,000 ÷ 1,000 = <strong>2,000 USD</strong>.</p>
+
+<h2>The rule: x · y = k</h2>
+<p>Call the reserves <em>x</em> and <em>y</em>. A trade may change both, but their product must not fall. Sell 10 ETH to that pool:</p>
+<ol class="steps">
+  <li>Before: <em>k</em> = 1,000 × 2,000,000 = 2,000,000,000.</li>
+  <li>The pool keeps a 0.3% fee: of your 10 ETH, 9.97 count for the price.</li>
+  <li>With 1,009.97 ETH, the USD side must stay at <em>k</em> ÷ 1,009.97 = 1,980,256.84 or more.</li>
+  <li>You receive the rest: 2,000,000 − 1,980,256.84 = <strong>19,743.16 USD</strong>.</li>
+</ol>
+<figure class="fig"><svg viewBox="0 0 480 150" role="img" aria-label="A trader sends 10 ETH into the pool and receives 19,743.16 USD. The pool's reserves change from 1,000 ETH and 2,000,000 USD to 1,010 ETH and 1,980,256.84 USD. The 0.03 ETH fee stays in the pool.">
+<defs><marker id="ah-amm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1L10 5L0 9z"/></marker></defs>
+<rect class="bx2" x="1" y="40" width="84" height="56" rx="3"/><text class="b" x="43" y="73" text-anchor="middle">Trader</text>
+<path class="ln" d="M85 56H224" marker-end="url(#ah-amm)"/><text class="mono" x="96" y="48">10 ETH</text>
+<path class="ln" d="M230 82H91" marker-end="url(#ah-amm)"/><text class="mono" x="96" y="102">19,743.16 USD</text>
+<rect class="bx" x="230" y="1" width="249" height="130" rx="3"/>
+<text class="b" x="242" y="24">Pool</text><text class="t2" x="467" y="24" text-anchor="end">before → after</text>
+<text class="t2" x="242" y="52">ETH</text><text class="mono" x="467" y="52" text-anchor="end">1,000 → 1,010</text>
+<text class="t2" x="242" y="78">USD</text><text class="mono" x="467" y="78" text-anchor="end">2,000,000 → 1,980,256.84</text>
+<text class="t2" x="242" y="104">price</text><text class="mono" x="467" y="104" text-anchor="end">2,000 → 1,960.65</text>
+<text class="tac" x="242" y="124">fee kept: 0.03 ETH</text>
+<text class="t2" x="1" y="146">You were paid 1,974.32 USD per ETH, not 2,000.</text>
+</svg><figcaption>The trade itself moves the price: more ETH and fewer USD in the pool make ETH cheaper there.</figcaption></figure>
+
+<h2>A bigger trade gets a worse price</h2>
+<p>The gap between the pool’s price and the price you got is the <g-t>price impact</g-t>. It grows with the size of the trade compared to the reserves:</p>
+<table>
+  <thead><tr><th>You sell</th><th>You receive</th><th>Per ETH</th><th>Below 2,000 by</th></tr></thead>
+  <tbody>
+    <tr><td>1 ETH</td><td>1,992.01 USD</td><td>1,992.01</td><td>0.40%</td></tr>
+    <tr><td>10 ETH</td><td>19,743.16 USD</td><td>1,974.32</td><td>1.28%</td></tr>
+    <tr><td>100 ETH</td><td>181,322.18 USD</td><td>1,813.22</td><td>9.34%</td></tr>
+  </tbody>
+</table>
+<p>Of that, 0.3% is always the fee. In a pool ten times deeper, the same 10 ETH would get 19,920.14 USD.</p>
+
+<div data-widget="amm-sim"></div>
+<div class="tip"><p>Slide the trade size up and watch the ring run down the curve. Press <strong>Add liquidity ×2</strong> and compare the price impact of the same trade.</p></div>
+
+<h2>What keeps the price right</h2>
+<p>The pool knows nothing about other markets. After the 100 ETH sale above, it prices ETH at 1,653.34 USD while everyone else pays 2,000.</p>
+<p>That gap is free money: <g-t>arbitrage</g-t> traders buy the cheap ETH from the pool until its price is back near 2,000. Press <strong>Arbitrage to 2,000</strong> in the simulator to see one do it.</p>
+<p>The fees stay in the reserves, so <em>k</em> grows a little with every trade. That growth is what liquidity providers earn.</p>
+
+<h2>The minimum you accept</h2>
+<p>Between signing and inclusion, other trades can move the pool. So a swap carries a minimum output, and it reverts if the pool would pay less. The gap you allow is your <g-t>slippage</g-t> limit.</p>
+<p>Set it too loose and a bot can trade just before you, push the price to your limit and profit from it: <a data-l="mempool-mev"></a>. In the simulator, press <strong>Another trader goes first</strong>, then <strong>Swap</strong>.</p>
+
+<div class="key">
+  <ul>
+    <li>A pool trades by formula: the product of its reserves, x · y, must not fall.</li>
+    <li>The price is the ratio of the reserves, and every trade moves it.</li>
+    <li>Bigger trade or shallower pool means more price impact; 0.3% of each trade goes to the liquidity providers.</li>
+    <li>Arbitrage pulls the pool’s price back to the market price.</li>
+    <li>A swap states a minimum output and reverts below it.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"A pool holds 500 ETH and 1,500,000 USD tokens. What is its price of 1 ETH in USD?","input":["3000","3000 usd","3000usd/eth","$3000"],"why":"The price is the ratio of the reserves: 1,500,000 ÷ 500 = 3,000 USD per ETH. No outside market is consulted."},
+  {"q":"Reset the simulator (1,000 ETH and 2,000,000 USD) and sell 10 ETH. How many USD do you receive, rounded down to a whole number?","input":["19743","19743.16","19743 usd","19743.16 usd","$19743"],"why":"9.97 ETH count after the fee; the USD side must stay at 2,000,000,000 ÷ 1,009.97 = 1,980,256.84, so the pool pays out 19,743.16. That is less than 10 × 2,000 because the trade moves the price."},
+  {"q":"You pay 200 ETH into a swap. How many ETH does the pool keep as its 0.3% fee?","input":["0.6",".6","0.60","0.6 eth"],"why":"0.3% of 200 is 0.6 ETH. It stays in the reserves and belongs to the liquidity providers."},
+  {"q":"Pool A holds 1,000 ETH and 2,000,000 USD. Pool B holds 10,000 ETH and 20,000,000 USD. You sell 10 ETH in each. What is the result?","a":["B pays more USD: the trade is a smaller share of its reserves","Both pay the same, since both price ETH at 2,000","A pays more USD, because ETH is scarcer in the small pool","B pays less USD, because bigger pools take a bigger fee"],"why":"Price impact depends on trade size relative to the reserves: A pays 19,743.16 USD, B pays 19,920.14. The starting price and the 0.3% fee are the same in both."},
+  {"q":"Someone sells 100 ETH into the pool and its price falls to 1,653 USD while other markets stay at 2,000. What happens next?","a":["Arbitrage traders buy ETH from the pool until its price is near 2,000","The pool contract reads the market price and resets its reserves","The pool stays at 1,653 until the same seller buys the ETH back","Liquidity providers vote on a new price for the pool"],"why":"The pool only follows its formula. Anyone can profit by buying its cheap ETH, and that buying is what raises the pool price again."},
+  {"q":"Your swap was quoted 19,743 USD and carries a minimum of 19,545. Another trade lands first, and the pool would now pay you 18,950. What happens?","a":["Your swap reverts and the pool is unchanged","You receive 18,950 USD, the current output","You receive 19,545 USD and the pool covers the gap","Your swap waits in the pool until the price recovers"],"why":"18,950 is below the minimum, so the swap reverts. A pool never tops up a trade and has no queue: a transaction either runs fully or not at all."},
+  {"q":"A swap with the 0.3% fee just went through. How does x · y compare with before the swap?","a":["Slightly larger","Exactly the same","Slightly smaller","Half as large"],"why":"Only the amount after the fee is used in the formula, but the whole payment joins the reserves. So the product grows a little with each trade; it would stay equal only with no fee."},
+  {"q":"In a pool priced at 2,000, selling 1 ETH pays 1,992.01 USD. Where did most of the missing 7.99 USD go?","a":["To the 0.3% fee, about 6 USD","To price impact, since 1 ETH moves the pool a lot","To validators, as the gas fee of the swap","To arbitrage traders who traded just before"],"why":"0.3% of 2,000 is 6 USD. Without a fee the trade would pay 1,998.00, so price impact costs only about 2 USD here. Gas is paid separately in ETH."},
+  {"q":"Liquidity providers double both reserves of a pool. What changes for traders?","a":["Same price, and the same trade now moves it less","The price of ETH doubles","The price of ETH halves","Same price, but the same trade now moves it more"],"why":"The ratio of the reserves is unchanged, so the price is too. With deeper reserves a trade is a smaller share of the pool and gets less price impact."},
+  {"q":"What sets the price in a constant-product pool?","a":["The ratio of its two reserves","The last trade on the largest exchange","A price that validators sign in each block","The best bid and ask in its order book"],"why":"Price = y ÷ x, nothing else. The pool has no order book and no link to other markets; arbitrage traders are what keep it in line with them."}
+]</script></div>

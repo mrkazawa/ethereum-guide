@@ -1,0 +1,63 @@
+<p class="tldr">Every 12 seconds one validator proposes a block and a committee votes on it; over 32 slots, one epoch, every validator votes exactly once.</p>
+
+<h2>Slots and epochs</h2>
+<p>Proof of stake runs on a clock. Time is cut into <g-t k="slot">slots</g-t> of 12 seconds, and each slot can hold one block.</p>
+<p>32 slots make an <g-t>epoch</g-t>: 384 seconds, or 6.4 minutes. Epoch 0 is slots 0 to 31, epoch 1 is slots 32 to 63, and so on.</p>
+
+<h2>Who does what</h2>
+<p>Before an epoch starts, the chain’s random number, <g-t>RANDAO</g-t>, assigns the duties:</p>
+<ul>
+  <li><strong>One <g-t>proposer</g-t> per slot.</strong> The draw is weighted by effective balance: a validator with 2,048 ETH is picked 64 times as often as one with 32 ETH.</li>
+  <li><strong>One <g-t>committee</g-t> per slot.</strong> All active validators are split over the 32 slots, so each one attests exactly once per epoch.</li>
+</ul>
+<p>If the proposer is offline, its slot stays empty and the next proposer builds on the last block. The committee still votes, for the newest block it has seen.</p>
+
+<div data-widget="epoch-sim"></div>
+
+<div class="tip"><p>Press <strong>Play</strong>. Click the proposer of an upcoming slot (the <span style="font-family:var(--mono)">P</span> number) to take it offline, then press <strong>Take 16 offline</strong> before an epoch starts: it ends with 48 attestations instead of 64.</p></div>
+
+<h2>What an attestation says</h2>
+<p>An <g-t>attestation</g-t> is three votes under one signature.</p>
+<figure class="fig"><svg viewBox="0 0 480 192" role="img" aria-label="An attestation made in slot 70 holds three votes: a source vote for the checkpoint of epoch 1 at slot 32, a target vote for the checkpoint of epoch 2 at slot 64, and a head vote for the newest block at slot 70. Source and target are used for finality, the head vote for fork choice">
+<defs><marker id="ah-att" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path class="ah" d="M0 0L8 4L0 8z"/></marker></defs>
+<rect class="bx2" x="10" y="8" width="140" height="48" rx="3"/><text x="80" y="28" text-anchor="middle">checkpoint</text><text class="t2 mono" x="80" y="47" text-anchor="middle">epoch 1 · slot 32</text>
+<rect class="bx2" x="170" y="8" width="140" height="48" rx="3"/><text x="240" y="28" text-anchor="middle">checkpoint</text><text class="t2 mono" x="240" y="47" text-anchor="middle">epoch 2 · slot 64</text>
+<rect class="bx" x="330" y="8" width="140" height="48" rx="3"/><text x="400" y="28" text-anchor="middle">newest block</text><text class="t2 mono" x="400" y="47" text-anchor="middle">slot 70</text>
+<path class="ln dash" d="M150 32H170M310 32H330"/>
+<path class="ln" d="M80 108V60" marker-end="url(#ah-att)"/><path class="ln" d="M240 108V60" marker-end="url(#ah-att)"/><path class="ln" d="M400 108V60" marker-end="url(#ah-att)"/>
+<rect class="acs" x="10" y="108" width="460" height="38" rx="3"/><rect class="ln ac" x="10" y="108" width="460" height="38" rx="3"/><path class="ln ac" d="M160 108V146M320 108V146"/>
+<text class="b" x="80" y="132" text-anchor="middle">source vote</text><text class="b" x="240" y="132" text-anchor="middle">target vote</text><text class="b" x="400" y="132" text-anchor="middle">head vote</text>
+<path class="ln" d="M10 154V160H310V154M330 154V160H470V154"/>
+<text class="t2" x="160" y="180" text-anchor="middle">for finality</text><text class="t2" x="400" y="180" text-anchor="middle">for fork choice</text>
+</svg><figcaption>One attestation from slot 70: two checkpoint votes and one vote for the newest block, signed once.</figcaption></figure>
+<p>The source and target votes link two checkpoints and produce <a data-l="finality">finality</a>. The head vote says which block is the tip of the chain (<a data-l="fork-choice"></a>).</p>
+
+<h2>Thousands of signatures in one</h2>
+<p>On mainnet tens of thousands of validators attest in every slot. Storing each signature would fill the block.</p>
+<p>Validators sign with <g-t k="bls">BLS</g-t>, and BLS signatures on the same message can be added into one. A block carries one aggregate signature per group of identical votes, plus one bit per committee member saying who signed.</p>
+
+<h2>The sync committee</h2>
+<p>Every 256 epochs, about 27 hours, 512 validators are drawn into the <g-t>sync committee</g-t>. They sign every block header. A <g-t>light client</g-t> checks that one aggregate signature instead of following every validator (<a data-l="state-proofs"></a>).</p>
+
+<div class="key">
+  <ul>
+    <li>Slot = 12 seconds, one block at most. Epoch = 32 slots = 6.4 minutes.</li>
+    <li>Each slot has one proposer and one committee. Every validator attests once per epoch.</li>
+    <li>An offline proposer leaves an empty slot; the chain moves on.</li>
+    <li>An attestation = head vote + source and target checkpoint votes, in one signature.</li>
+    <li>BLS aggregation merges a committee’s signatures into one.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"How many seconds does one epoch last?","input":["384","384s","384 seconds","384 sec"],"hint":"slots per epoch × seconds per slot","why":"32 slots × 12 seconds = 384 seconds, which is 6.4 minutes."},
+  {"q":"Epoch 0 is slots 0 to 31 and epoch 1 is slots 32 to 63. Which epoch does slot 100 belong to?","input":["3","epoch 3","epoch3"],"hint":"Divide by 32 and drop the remainder.","why":"100 ÷ 32 = 3 remainder 4. Epoch 3 covers slots 96 to 127, so slot 100 is its fifth slot."},
+  {"q":"In the simulator, 16 of the 64 validators are offline for a whole epoch. How many attestations does the epoch collect?","input":["48","48 attestations","48 of 64"],"why":"Every online validator attests exactly once per epoch, and 64 − 16 = 48 are online. That is the 75% participation the simulator shows."},
+  {"q":"The proposer of slot 9 is offline. What happens?","a":["Slot 9 stays empty; slot 10’s proposer builds on the last block","The committee of slot 9 elects a replacement proposer","Slot 9 is repeated with a backup proposer","The chain waits until that validator returns"],"why":"Nobody replaces a missing proposer and the clock never waits: the slot is simply empty and the next proposer continues from the last block."},
+  {"q":"A validator attested in slot 5 of an epoch. How many more attestations will it make in that epoch?","a":["None","One in every later slot","One more if it also proposes","As many as it wants"],"why":"Each validator sits in exactly one committee per epoch, so it attests once. Proposing a block is a separate duty and does not add an attestation."},
+  {"q":"Validator A has an effective balance of 2,048 ETH, validator B has 32 ETH. How often is A picked to propose, compared with B?","a":["About 64 times as often","Equally often","About twice as often","Never: large validators only attest"],"why":"The proposer draw is weighted by effective balance, and 2,048 ÷ 32 = 64. One validator is not one equal chance."},
+  {"q":"All 2,000 members of a committee cast the same vote. What does the block store for them?","a":["One aggregate signature and a bit per member","2,000 signatures, one per member","Only the one signature of the block’s own proposer","A hash of the 2,000 signatures"],"why":"BLS signatures on the same message add up to a single signature; the bits record who took part. A hash could not be verified against the members’ public keys."},
+  {"q":"Which part of an attestation helps decide the tip of the chain right now?","a":["The head vote","The source vote","The target vote","The aggregate bit list"],"why":"The head vote names the newest block the validator sees and feeds the fork-choice rule. Source and target are checkpoint votes used for finality."},
+  {"q":"In the simulator a slot is empty because its proposer is offline, but its two committee members are online. What do they do?","a":["They attest to the newest block they have seen","They skip the epoch without attesting","They wait and attest in the next slot","They propose the missing block together, then attest"],"why":"An attestation does not need a new block: the committee votes for the latest block it knows, so participation stays complete even when a slot is empty."},
+  {"q":"A light client wants to accept a new block header without tracking every validator. What does it check?","a":["The aggregate signature of the 512-member sync committee","Every attestation of the current epoch","The proposer’s signature only","That the header’s transactions run correctly"],"why":"The sync committee signs every header for exactly this purpose: one aggregate signature from a known set of 512. A proposer’s signature alone says nothing about what the rest of the network accepts."}
+]</script></div>

@@ -1,0 +1,71 @@
+<p class="tldr">A smart account replaces “one private key decides everything” with code, and Ethereum has two ways to get one: ERC-4337 and EIP-7702.</p>
+
+<h2>What a key account cannot do</h2>
+<p>An <g-t k="eoa">account controlled by a key</g-t> has hard limits:</p>
+<ul>
+  <li>One key. Lose it and the account is gone; there is no recovery.</li>
+  <li>It must hold ether to pay gas, even to move a token.</li>
+  <li>One action per transaction.</li>
+  <li>One fixed signature scheme (ECDSA on secp256k1).</li>
+</ul>
+<p>A smart account is a contract that sets its own rules: which keys may sign, spending limits, recovery by trusted people, many calls in one go. Making accounts programmable like this is called <g-t>account abstraction</g-t>.</p>
+
+<h2>ERC-4337: no protocol change</h2>
+<p>A contract cannot start a transaction, so <g-t>ERC-4337</g-t> (2023) adds a relay built from ordinary contracts and ordinary transactions:</p>
+<ol class="steps">
+  <li>You sign a <strong>UserOperation</strong>: “my account should make these calls”. It is a message, not a transaction.</li>
+  <li>A <g-t>bundler</g-t> collects UserOperations and sends them in one transaction to the <strong>EntryPoint</strong> contract.</li>
+  <li>The EntryPoint asks each account contract to validate its operation, then to execute it.</li>
+  <li>The account repays the bundler’s gas, or a <g-t>paymaster</g-t> contract pays it instead.</li>
+</ol>
+<figure class="fig"><svg viewBox="0 0 480 168" role="img" aria-label="ERC-4337 flow: you sign a UserOperation and hand it to a bundler. The bundler sends a transaction to the EntryPoint contract. The EntryPoint calls your account contract to validate and execute, and your account calls the token and the exchange. Optionally the EntryPoint has a paymaster pay the gas.">
+<defs><marker id="ah-sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1L10 5L0 9z"/></marker></defs>
+<rect class="bx2" x="1" y="14" width="64" height="34" rx="3"/><text class="b" x="33" y="36" text-anchor="middle">You</text>
+<path class="ln" d="M65 31H166" marker-end="url(#ah-sa)"/><text class="t2" x="68" y="23">UserOperation</text>
+<rect class="bx2" x="172" y="14" width="84" height="34" rx="3"/><text class="b" x="214" y="36" text-anchor="middle">Bundler</text>
+<path class="ln ac" d="M256 31H344" marker-end="url(#ah-sa)"/><text class="tac" x="260" y="23">transaction</text>
+<rect class="bx" x="350" y="14" width="129" height="34" rx="3"/><text class="b" x="414" y="36" text-anchor="middle">EntryPoint</text>
+<path class="ln" d="M365 48V100" marker-end="url(#ah-sa)"/><text class="t2" x="357" y="80" text-anchor="end">validate, execute</text>
+<path class="ln dash" d="M440 48V100" marker-end="url(#ah-sa)"/>
+<rect class="acs" x="270" y="106" width="110" height="34" rx="3"/><text class="b" x="325" y="128" text-anchor="middle">Your account</text>
+<rect class="bx2" x="396" y="106" width="83" height="34" rx="3"/><text class="b" x="437" y="128" text-anchor="middle">Paymaster</text>
+<path class="ln" d="M270 123H152" marker-end="url(#ah-sa)"/><text class="t2" x="211" y="115" text-anchor="middle">calls</text>
+<rect class="bx2" x="1" y="106" width="145" height="34" rx="3"/><text x="73" y="128" text-anchor="middle">token, exchange</text>
+<text class="t2" x="479" y="162" text-anchor="end">optional: pays the gas</text>
+</svg><figcaption>Only the bundler sends a transaction; your signature travels inside it as data.</figcaption></figure>
+
+<h2>EIP-7702: code for the account you have</h2>
+<p>An ERC-4337 account is a new contract at a new address. <g-t>EIP-7702</g-t> (2025, part of the protocol) upgrades the address you already use.</p>
+<p>A type-4 transaction (<a data-l="tx-types"></a>) carries signed <strong>authorizations</strong>: chain ID, a contract’s address, the signer’s nonce. For each one, Ethereum sets the signer’s account code to 23 bytes, <code>0xef0100</code> followed by that address. It is a pointer: calls to the account now run that contract’s code on the account’s own balance and storage.</p>
+<p>The private key keeps working, and a later authorization can replace or clear the pointer.</p>
+
+<div data-widget="smart-account-sim"></div>
+<div class="tip"><p>Switch between the three accounts and count signatures and transactions. Turn on the sponsor, then recover who signed the real authorization below it.</p></div>
+
+<p>The signed hash is keccak256(<code>0x05</code> ‖ rlp([chain ID, address, nonce])). For the real one above, recovery gives <code>0xe39e…669B</code>, while the transaction was sent by <code>0x70Be…d7f0</code>: someone else paid the gas.</p>
+
+<h2>The risk</h2>
+<div class="warn"><p>An authorization hands the whole account to the code it names. That code can move all its ether and every token. Signing one for a malicious contract can empty the account, so treat the request like a request for your private key.</p></div>
+
+<div class="key">
+  <ul>
+    <li>A key account: one key, no recovery, gas in ether, one call per transaction.</li>
+    <li>A smart account is a contract that sets its own rules for signing and paying.</li>
+    <li>ERC-4337: you sign a UserOperation; a bundler sends it through the EntryPoint; a paymaster can pay.</li>
+    <li>EIP-7702: an authorization points your existing account at contract code.</li>
+    <li>Whatever code you authorize controls everything the account owns.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"In the simulator, how many transactions reach the chain when a <strong>key account</strong> approves a token and then swaps it?","input":["2","two","2 transactions"],"why":"A key account makes one call per transaction: one for approve, one for swap. The smart-account routes batch both into a single transaction."},
+  {"q":"In the simulator, choose <strong>ERC-4337</strong> and let a paymaster pay. How many signatures do you make?","input":["1","one","1 signature"],"why":"You sign one UserOperation that holds both calls. The transaction itself is signed by the bundler, and the paymaster is a contract: it does not sign."},
+  {"q":"After an EIP-7702 authorization is applied, the account’s code is <code>0xef0100</code> followed by a contract address. How many bytes is that?","input":["23","23 bytes","23bytes"],"hint":"An address is 20 bytes.","why":"3 bytes of marker plus the 20-byte address = 23 bytes. It is a pointer to existing code, not a copy of it."},
+  {"q":"With ERC-4337, which transaction actually lands in a block?","a":["One from the bundler to the EntryPoint","One from you to your account contract","One from the paymaster to the bundler","One from the EntryPoint to the exchange"],"why":"A UserOperation is only a signed message. The bundler wraps it in an ordinary transaction to the EntryPoint; contracts such as the EntryPoint or a paymaster cannot send transactions."},
+  {"q":"A new user holds 100 USD tokens and no ether in a key account. Can they swap the tokens?","a":["No: a key account must pay its gas in ether","Yes: the gas is taken from the tokens instead","Yes: validators accept any token as payment","Yes: the exchange pays for first-time users"],"why":"The protocol charges gas in ether from the sender’s balance. Someone else can pay only through a smart-account route: a paymaster, or a sponsor with EIP-7702."},
+  {"q":"In the real set-code transaction, the account recovered from the authorization is not the sender of the transaction. What does that tell you?","a":["Another account sent it and paid the gas","The authorization was invalid and ignored","The signer’s private key had been stolen","The sender now owns the signer’s account"],"why":"The authorization and the transaction are signed separately, so a sponsor can carry someone else’s authorization. The signer’s account is the one that got the code pointer."},
+  {"q":"An EIP-7702 authorization for a key account has just been applied. What is true of that account now?","a":["Same address and key; its code is a pointer to the contract","It moved to a new address created for the contract","Its private key was deleted and the contract took over","Nothing yet: it must first deploy a copy of the contract"],"why":"Only the code field changes, to 0xef0100 ‖ address. The address, balance and storage stay, and the key can still sign transactions, including one that removes the pointer."},
+  {"q":"A site asks you to sign an EIP-7702 authorization for an unknown contract “to claim a reward”. What is the worst case?","a":["That code can move all the account’s ether and tokens","It can spend only the one token named in the request","It can act once, then the authorization expires","Nothing: authorizations affect only contract accounts"],"why":"The delegate’s code runs as your account, with no limit on what it may call. The pointer stays until a new authorization replaces it."},
+  {"q":"With a key account, the approve transaction succeeds but the swap transaction fails. With a batched smart account, the swap call fails. What is the difference?","a":["The key account keeps the approval; the batch undoes both","Both keep the approval, because approve ran first","Both undo the approval, since the swap failed","The key account gets its first gas fee refunded"],"why":"Two transactions are independent, so the first stays on chain. A batch runs inside one transaction: if any call reverts, everything in it is undone."},
+  {"q":"What did ERC-4337 change in the Ethereum protocol?","a":["Nothing: it uses contracts and ordinary transactions","It added transaction type 4 for UserOperations","It made every validator run a bundler","It replaced key accounts with contract accounts"],"why":"ERC-4337 is built on top: a bundler, the EntryPoint contract and account contracts. The protocol change is EIP-7702, which added the type-4 set-code transaction."}
+]</script></div>

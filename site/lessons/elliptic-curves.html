@@ -1,0 +1,87 @@
+<p class="tldr">On an elliptic curve you can “add” points; multiplying a point by a number is fast, undoing it is practically impossible, and that one-way trick makes Ethereum keys work.</p>
+
+<h2>The curve</h2>
+<p>Ethereum accounts use the <g-t>elliptic curve</g-t> <strong>y² = x³ + 7</strong>, called <g-t>secp256k1</g-t>. (Validators sign with a different curve, <g-t>BLS12-381</g-t>.) Over normal numbers it’s a smooth curve, symmetric above and below the x-axis.</p>
+
+<h2>Adding two points</h2>
+<p>To add points P and Q:</p>
+<ol class="steps">
+  <li>Draw a straight line through P and Q.</li>
+  <li>It crosses the curve at exactly one more point.</li>
+  <li>Flip that point over the x-axis. That is <strong>P + Q</strong>.</li>
+</ol>
+<p>To add a point to itself (<strong>doubling</strong>), use the tangent line at P instead.</p>
+
+<div data-widget="curve-real"></div>
+
+<p>Drag P and Q around. Switch to <strong>P + P</strong> and watch the tangent. Put P and Q straight above each other and the line never comes back: the answer is the “point at infinity”, which acts like zero.</p>
+
+<h2>Multiplying = adding many times</h2>
+<p>Pick a fixed starting point, the <g-t>generator point</g-t> <strong>G</strong>. Then:</p>
+<p style="text-align:center;font-family:var(--mono);color:var(--text)">k·G = G + G + G + … (k times)</p>
+<p>Ethereum doesn’t use real numbers. It does the same arithmetic with whole numbers <strong>mod a prime</strong>, so the curve turns into a scatter of points. Below is a tiny version with prime 97.</p>
+
+<div data-widget="curve-finite"></div>
+
+<p>Compute a few values of k·G: each hop lands somewhere unpredictable. Then switch to <strong>Find k</strong> and try to recover the secret. Being close to k doesn’t help at all.</p>
+
+<h2>Easy forward, impossible back</h2>
+<p>Computers find k·G quickly with “double and add”: for a 256-bit k that’s only about 256 doublings plus some additions. But given the result, there is no shortcut back to k: even the best known attack needs about 2¹²⁸ steps. This is the <g-t k="discrete logarithm">discrete logarithm problem</g-t>.</p>
+
+<figure class="fig"><svg viewBox="0 0 460 110" role="img" aria-label="Double and add for k equals 13: G, doubled to 2G, plus G is 3G, doubled to 6G, doubled to 12G, plus G is 13G">
+<defs><marker id="ah-dbl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect x="10" y="40" width="56" height="32" rx="3" class="bx"/>
+<text x="38" y="61" text-anchor="middle" class="mono">G</text>
+<rect x="86" y="40" width="56" height="32" rx="3" class="bx"/>
+<text x="114" y="61" text-anchor="middle" class="mono">2G</text>
+<rect x="162" y="40" width="56" height="32" rx="3" class="bx"/>
+<text x="190" y="61" text-anchor="middle" class="mono">3G</text>
+<rect x="238" y="40" width="56" height="32" rx="3" class="bx"/>
+<text x="266" y="61" text-anchor="middle" class="mono">6G</text>
+<rect x="314" y="40" width="56" height="32" rx="3" class="bx"/>
+<text x="342" y="61" text-anchor="middle" class="mono">12G</text>
+<rect x="390" y="40" width="56" height="32" rx="3" class="bx acs"/>
+<text x="418" y="61" text-anchor="middle" class="mono">13G</text>
+<path d="M66 56H84" class="ln" marker-end="url(#ah-dbl)"/>
+<text x="76" y="32" text-anchor="middle" class="mut sm">×2</text>
+<path d="M142 56H160" class="ln" marker-end="url(#ah-dbl)"/>
+<text x="152" y="32" text-anchor="middle" class="mut sm">+G</text>
+<path d="M218 56H236" class="ln" marker-end="url(#ah-dbl)"/>
+<text x="228" y="32" text-anchor="middle" class="mut sm">×2</text>
+<path d="M294 56H312" class="ln" marker-end="url(#ah-dbl)"/>
+<text x="304" y="32" text-anchor="middle" class="mut sm">×2</text>
+<path d="M370 56H388" class="ln" marker-end="url(#ah-dbl)"/>
+<text x="380" y="32" text-anchor="middle" class="mut sm">+G</text>
+<text x="230" y="100" text-anchor="middle" class="t2 sm">k = 13 (binary 1101): 5 steps instead of 12 additions</text>
+</svg><figcaption>Double once per bit of k and add G when the bit is 1: a 256-bit k takes a few hundred steps.</figcaption></figure>
+<table>
+  <thead><tr><th>secp256k1</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td>Field prime p</td><td>2²⁵⁶ − 2³² − 977</td></tr>
+    <tr><td>Number of points n</td><td>≈ 1.158 × 10⁷⁷</td></tr>
+    <tr><td>G (x coordinate)</td><td><code>79be667e…16f81798</code></td></tr>
+  </tbody>
+</table>
+<p>Your <g-t>private key</g-t> is k. Your <g-t>public key</g-t> is k·G. Anyone can see your public key, but nobody can work back to k. You’ll do this for real in <a data-l="keys-address"></a>.</p>
+
+<div class="key">
+  <ul>
+    <li>The curve of Ethereum accounts is y² = x³ + 7 (secp256k1), computed mod a 256-bit prime.</li>
+    <li>P + Q: line through both, take the third crossing, flip it.</li>
+    <li>k·G = G added k times. Fast to compute with double-and-add.</li>
+    <li>Getting k back from k·G is practically impossible. Private key = k, public key = k·G.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"Check the point (5, 36) on y² = x³ + 7 mod 97. What is 5³ + 7 mod 97?","input":["35"],"hint":"5³ = 125. Subtract 97 as needed.","why":"125 + 7 = 132, and 132 − 97 = 35. Since 36² = 1296 = 13 × 97 + 35 also gives 35, the point is on the curve; 132 is not the answer because mod 97 keeps only the remainder."},
+  {"q":"The mod-97 widget’s generator is G = (1, 28). Flipping a point over the x-axis turns y into −y mod 97. What is the y coordinate of −G?","input":["69"],"hint":"Add 97 to −28.","why":"−28 mod 97 = 97 − 28 = 69, so −G = (1, 69). A negative y like −28 is not allowed; mod 97 every coordinate is a whole number from 0 to 96."},
+  {"q":"In the mod-97 widget, G generates 79 points counting infinity, so 79·G is the point at infinity. What is 80·G?","a":["G itself, (1, 28)","The point at infinity again","2·G","Undefined: k must stay below 79"],"why":"The point at infinity acts like zero, so 80·G = 79·G + G = 0 + G = G. The multiples simply cycle around."},
+  {"q":"On the real curve you drag Q until it sits straight below P (same x). What does the widget show?","a":["The point at infinity, as the vertical line never meets the curve again","P + Q lands on the x-axis, where the vertical line through P and Q crosses it","P + Q becomes equal to 2P","The sum is the origin (0, 0)"],"why":"A vertical line has no third crossing, so the sum is the point at infinity, the “zero” of point addition. (0, 0) is not even on y² = x³ + 7."},
+  {"q":"A student draws the line through P and Q, finds the third crossing R and writes P + Q = R. What is the mistake?","a":["P + Q is R flipped over the x-axis","P + Q is the midpoint of P and Q","P + Q is R flipped over the y-axis","There is none: R is P + Q"],"why":"The third crossing is −(P + Q); flipping it over the x-axis gives P + Q. The curve is symmetric about the x-axis, not the y-axis, so only that flip lands back on it."},
+  {"q":"The mod-97 curve looks like a scatter of dots instead of a smooth line. Why?","a":["Coordinates are whole numbers mod 97, so only some grid points fit","It uses a different equation from y² = x³ + 7","The dots are random samples of the smooth curve","It is the smooth curve drawn at low resolution"],"why":"Same equation, but x and y are integers 0-96 and the check is done mod 97, so the solutions jump around the grid. They are not samples of the real-number curve."},
+  {"q":"The widget computes 7·G by hopping G, 2G, 3G, … one step at a time. Why can’t a wallet do this for a 256-bit k?","a":["Up to ~2²⁵⁶ hops; double-and-add needs ~256 doublings","It looks up k·G in a table of all multiples","It multiplies G’s coordinates by k directly","Hopping only works on small curves like mod 97"],"why":"Adding G one at a time would take about as many steps as k itself. Double-and-add reaches k·G in about 256 doublings plus some additions; multiplying coordinates by k does not give a point on the curve."},
+  {"q":"In Find k mode you guess 30 and the point lands right next to the target Q. What should you conclude?","a":["Nothing: a nearby point says nothing about k","k is probably 29 or 31, since nearby points come from nearby k","k is a little larger than 30","Q must be 30·G flipped"],"why":"Each multiple of G lands somewhere unpredictable, so closeness on the plot gives no hint about k. That is why the only method is trying values one by one."},
+  {"q":"Why could you recover k on the mod-97 curve but not a real Ethereum private key?","a":["78 options versus about 1.16 × 10⁷⁷","secp256k1 uses a different curve equation","Small curves have a formula to undo k·G","Ethereum keeps k·G hidden from everyone"],"why":"Both are y² = x³ + 7 and neither has a shortcut; on the tiny curve you can just try all 78 values. secp256k1 has about 1.16 × 10⁷⁷ points, far beyond any brute force."},
+  {"q":"Alice publishes her public key Q = k·G. Which statement is true?","a":["Anyone can use Q, but no one can work out k from it","Anyone can find k by computing Q ÷ G, just as easily as Q was made","Q reveals the first few bits of k","Q is only safe once it is encrypted"],"why":"Recovering k from k·G is the discrete logarithm problem, with no known shortcut, so Q can be public. There is no “division” of points."}
+]</script></div>
