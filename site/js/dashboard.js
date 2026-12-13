@@ -6,6 +6,7 @@ import { h, s, css, store } from './ui/dom.js';
 import { nextBaseFee, BLOB_SCHEDULE, GAS_PER_BLOB } from './lib/fees.js';
 
 const API = 'https://eth.blockscout.com';
+const RPC = 'https://ethereum-rpc.publicnode.com';
 const EVERY = 30_000;
 const SLOW = 10 * 60_000;
 const KEY = 'dash';
@@ -206,42 +207,72 @@ const weekTicks = (t0, t1) => { const out = []; for (let t = Math.ceil(t0 / 6048
 
 
 /* ---------- data ---------- */
-const get = (path) => fetch(API + path, { signal: AbortSignal.timeout(12000) }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+const get = (path) => fetch(API + path, { signal: AbortSignal.timeout(40000) }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
 const ymd = (t) => new Date(t).toISOString().slice(0, 10);
 const builderOf = (m) => m?.ens_domain_name || m?.metadata?.tags?.find((t) => t.tagType === 'name')?.name || (m?.hash ? `${m.hash.slice(0, 6)}…${m.hash.slice(-4)}` : '');
 
-async function load(onFast) {
-  const old = store.get()[KEY] || {};
-  const d = { ...old };
-  const [stats, blocks] = await Promise.allSettled([get('/api/v2/stats'), get('/api/v2/blocks?type=block')]);
-  if (stats.status === 'fulfilled') {
-    const v = stats.value;
+// Block data comes from a public JSON-RPC node: consecutive blocks, the true latest, quick.
+// Only blocks not seen yet are fetched; headers carry everything the panels need.
+const rpc = (calls) => fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(10000),
+  body: JSON.stringify(calls.map(([method, ...params], id) => ({ jsonrpc: '2.0', id, method, params }))) })
+  .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+  .then((a) => { const out = []; for (const x of a) { if (!x.result) throw new Error('rpc'); out[x.id] = x.result; } return out; });
+const hx = (n) => `0x${n.toString(16)}`;
+// builders sign their blocks in extraData, e.g. "Titan (titanbuilder.xyz)"; a node's default is not text
+function builderName(extra, miner) {
+  let s = '';
+  for (let i = 2; i < extra.length; i += 2) { const c = parseInt(extra.slice(i, i + 2), 16); if (c >= 32 && c < 127) s += String.fromCharCode(c); else if (c < 32) { s = ''; break; } }
+  s = s.replace(/\s*\(.*$/, '').trim();
+  return /^[\w .@-]{3,32}$/.test(s) && /[a-z]{3}/i.test(s) ? s : `${miner.slice(0, 6)}…${miner.slice(-4)}`;
+}
+async function chainBlocks(old = []) {
+  const tip = Number((await rpc([['eth_blockNumber']]))[0]);
+  const have = new Map(old.filter((b) => b[10]).map((b) => [b[0], b]));
+  const want = [];
+  for (let n = tip; n > tip - 50; n--) if (!have.has(n)) want.push(n);
+  const counted = want.filter((n) => n > tip - 8);
+  const res = want.length ? await rpc([...want.map((n) => ['eth_getHeaderByNumber', hx(n)]), ...counted.map((n) => ['eth_getBlockTransactionCountByNumber', hx(n)])]) : [];
+  want.forEach((n, i) => {
+    const b = res[i], at = counted.indexOf(n), base = Number(b.baseFeePerGas), used = Number(b.gasUsed);
+    have.set(n, [n, Number(b.timestamp), used, Number(b.gasLimit), base, Math.round((base * used) / 1e9), null, at < 0 ? null : Number(res[want.length + at]),
+      Math.round(Number(b.blobGasUsed || 0) / Number(GAS_PER_BLOB)), builderName(b.extraData, b.miner), 1]);
+  });
+  const out = [];
+  for (let n = tip; n > tip - 50; n--) if (have.has(n)) out.push(have.get(n));
+  return out;
+}
+
+// Blockscout can take 20 s or more per request. Every request is on its own: each one that
+// arrives is saved and painted at once, so a slow or failed one never holds back the rest.
+async function load(onPart) {
+  const d = { ...(store.get()[KEY] || {}) };
+  const part = (p, apply) => p.then((v) => { apply(v); store.set({ [KEY]: d }); onPart?.(); return true; }, () => false);
+  const jobs = [part(get('/api/v2/stats'), (v) => {
     d.usd = +v.coin_price; d.chg = v.coin_price_change_percentage; d.gp = v.gas_prices; d.txToday = +v.transactions_today;
-  }
-  if (blocks.status === 'fulfilled' && blocks.value.items?.length) {
+  })];
+  const blocks = part(chainBlocks(d.blocks), (v) => { d.blocks = v; d.at = Date.now(); }).then((ok) => ok || part(get('/api/v2/blocks?type=block'), (v) => {
+    if (!v.items?.length) return;
     // [number, time (s), gas used, gas limit, base fee (wei), burned (gwei), tips (gwei), txs, blobs, builder]
-    d.blocks = blocks.value.items.map((b) => [b.height, Math.floor(Date.parse(b.timestamp) / 1000), +b.gas_used, +b.gas_limit, +b.base_fee_per_gas,
+    d.blocks = v.items.map((b) => [b.height, Math.floor(Date.parse(b.timestamp) / 1000), +b.gas_used, +b.gas_limit, +b.base_fee_per_gas,
       Math.round(+b.burnt_fees / 1e9), Math.round(+b.priority_fee / 1e9), b.transactions_count, Math.round(+(b.blob_gas_used || 0) / Number(GAS_PER_BLOB)), builderOf(b.miner)]);
-  }
-  if (blocks.status === 'fulfilled') d.at = Date.now();
-  store.set({ [KEY]: d });
-  onFast?.();
+    d.at = Date.now();
+  }));
   if (!d.slowAt || !d.price || Date.now() - d.slowAt > SLOW) {
     const to = ymd(Date.now()), from = ymd(Date.now() - 365 * 864e5);
     const line = (name, res) => get(`/stats-service/api/v1/lines/${name}?resolution=${res}&from=${from}&to=${to}`);
-    const [mk, tx, gp] = await Promise.allSettled([get('/api/v2/stats/charts/market'), line('newTxns', 'DAY'), line('averageGasPrice', 'WEEK')]);
-    if (mk.status === 'fulfilled') d.price = mk.value.chart_data.map((p) => [Date.parse(p.date), Math.round(+p.closing_price * 100) / 100]).reverse();
-    if (tx.status === 'fulfilled') d.txs = tx.value.chart.slice(0, -1).map((p) => [Date.parse(p.date), +p.value]); // today is still counting
-    if (gp.status === 'fulfilled') d.gas = gp.value.chart.map((p) => [Date.parse(p.date), Math.round(+p.value * 1000) / 1000]);
-    if ([mk, tx, gp].every((r) => r.status === 'fulfilled')) d.slowAt = Date.now();
+    const slow = [part(get('/api/v2/stats/charts/market'), (v) => { d.price = v.chart_data.map((p) => [Date.parse(p.date), Math.round(+p.closing_price * 100) / 100]).reverse(); }),
+      part(line('newTxns', 'DAY'), (v) => { d.txs = v.chart.slice(0, -1).map((p) => [Date.parse(p.date), +p.value]); }), // today is still counting
+      part(line('averageGasPrice', 'WEEK'), (v) => { d.gas = v.chart.map((p) => [Date.parse(p.date), Math.round(+p.value * 1000) / 1000]); })];
+    jobs.push(Promise.all(slow).then((ok) => { if (ok.every(Boolean)) { d.slowAt = Date.now(); store.set({ [KEY]: d }); } }));
   }
-  store.set({ [KEY]: d });
-  return blocks.status === 'fulfilled';
+  const ok = await blocks;
+  await Promise.all(jobs);
+  return ok;
 }
 
 /* ---------- view ---------- */
 export function dashboard() {
-  let failed = false, prevTip = store.get()[KEY]?.blocks?.[0]?.[0], lastTry = 0, timer = 0;
+  let failed = false, slowNote = false, prevTip = store.get()[KEY]?.blocks?.[0]?.[0], lastTry = 0, timer = 0;
   const stateEl = h('span.dash-state', { 'aria-live': 'polite' });
   const kpis = h('div.kpis'), panels = h('div.panels'), row = h('div.chain-row');
   const el = h('section.dash', { 'aria-label': 'Ethereum right now' },
@@ -261,12 +292,13 @@ export function dashboard() {
   function paint(fresh = false) {
     const d = store.get()[KEY] || {};
     const B = (d.blocks || []).map(([n, t, used, limit, base, burn, tips, txs, blobs, builder]) => ({ n, t, used, limit, base, burn, tips, txs, blobs, builder }));
+    const txs = (b) => (b.txs == null ? '' : ` · ${n0(b.txs)} txs`);
     const tipB = B[0], L = '…';
     const next = tipB ? Number(nextBaseFee({ baseFee: tipB.base, gasUsed: tipB.used, gasLimit: tipB.limit })) : null;
     const used = B.length ? B.reduce((a, b) => a + b.used, 0) / B.reduce((a, b) => a + b.limit, 0) : null;
     kpis.replaceChildren(
       kpi('Price', 'var(--c2)', d.usd ? `$${n0(d.usd)}` : L, d.chg == null ? '' : h('span', { class: d.chg >= 0 ? 'up' : 'down' }, `${d.chg >= 0 ? '▲' : '▼'} ${Math.abs(d.chg).toFixed(2)}% in 24 h`), '#/learn/what-is-ethereum'),
-      kpi('Block', 'var(--c1)', tipB ? n0(tipB.n) : L, tipB ? `${ago(tipB.t)} · ${n0(tipB.txs)} txs` : '', '#/learn/blocks-basics'),
+      kpi('Block', 'var(--c1)', tipB ? n0(tipB.n) : L, tipB ? `${ago(tipB.t)}${txs(tipB)}` : '', '#/learn/blocks-basics'),
       kpi('Base fee', 'var(--c3)', tipB ? [gw(tipB.base / 1e9), h('small', 'gwei')] : L, next != null ? `next block ${gw(next / 1e9)}` : '', '#/learn/fee-market'),
       kpi('Gas used', 'var(--c1)', used != null ? [`${(used * 100).toFixed(0)}%`, h('small', 'of the limit')] : L, used != null ? `target 50% · ${B.length} recent blocks` : '', '#/learn/gas'));
 
@@ -278,9 +310,9 @@ export function dashboard() {
     const gy = (d.gas || []).map(([t, v]) => ({ t, v }));
     const old = B.slice().reverse(); // oldest first for charts
     const recent = old.slice(-24);
-    const burn = B.reduce((a, b) => a + b.burn, 0) / 1e9, tips = B.reduce((a, b) => a + b.tips, 0) / 1e9;
+    const burn = B.reduce((a, b) => a + b.burn, 0) / 1e9, tips = B.some((b) => b.tips == null) ? null : B.reduce((a, b) => a + b.tips, 0) / 1e9;
     const blobAvg = B.length ? B.reduce((a, b) => a + b.blobs, 0) / B.length : null;
-    const blockTip = (b, extra) => `<b>Block ${n0(b.n)}</b><br>${extra}<br>${n0(b.txs)} txs · ${ago(b.t)}`;
+    const blockTip = (b, extra) => `<b>Block ${n0(b.n)}</b><br>${extra}<br>${ago(b.t)}${txs(b)}`;
     const dayLabel = (t) => day(t, { day: 'numeric', month: 'short' });
 
     // most important first: reading order is top-left → bottom-right
@@ -320,7 +352,7 @@ export function dashboard() {
           const rows = rest ? [...top, ['Others', rest]] : top, mx = Math.max(...rows.map(([, c]) => c));
           return [h('div.bars', rows.map(([n, c]) => h('div.bar-r', { title: `${n}: ${c} blocks` }, h('span', n),
             h('span.bar-t', h('i', { style: { width: `${(c / mx) * 100}%`, background: n === 'Others' ? 'var(--border-2)' : 'var(--c1)' } })), h('b', `${Math.round((c / B.length) * 100)}%`)))),
-          meter('Burned vs tipped', `${burn.toFixed(3)} : ${tips.toFixed(3)} ETH`, burn / (burn + tips || 1), 'var(--c3)')];
+          tips != null && meter('Burned vs tipped', `${burn.toFixed(3)} : ${tips.toFixed(3)} ETH`, burn / (burn + tips || 1), 'var(--c3)')];
         }, 'mempool-mev', 'Mempool, builders & MEV'));
     drawCharts();
 
@@ -329,7 +361,7 @@ export function dashboard() {
       ...B.slice(0, 7).map((b, i) => h(`a.blk${fresh && i === 0 && b.n !== prevTip ? '.fresh' : ''}`, { href: `#/block/${b.n}`, title: `Open block ${n0(b.n)}` },
         h('b', `#${n0(b.n)}`), h('span', ago(b.t)),
         h('span.full', { title: `${Math.round((b.used / b.limit) * 100)}% of the gas limit` }, h('i', { style: { width: `${Math.min(100, (b.used / b.limit) * 100)}%` } })),
-        h('span', `${n0(b.txs)} txs`), h('span.pool', b.builder || ' '))));
+        h('span', b.txs == null ? ' ' : `${n0(b.txs)} txs`), h('span.pool', b.builder || ' '))));
     if (fresh) prevTip = B[0]?.n;
     paintState();
   }
@@ -347,7 +379,7 @@ export function dashboard() {
   function paintState() {
     const at = store.get()[KEY]?.at;
     stateEl.classList.toggle('bad', failed);
-    stateEl.textContent = !at ? (failed ? 'Live data unavailable' : 'Loading…') : `${failed ? 'Offline · ' : ''}Updated ${ago(at / 1000)}`;
+    stateEl.textContent = !at ? (failed ? 'Blockscout did not answer. Trying again…' : slowNote ? 'Blockscout is slow. Still loading…' : 'Loading…') : `${failed ? 'Offline · ' : ''}Updated ${ago(at / 1000)}`;
   }
 
   paint();
@@ -355,7 +387,10 @@ export function dashboard() {
     if (!el.isConnected) { ro.disconnect(); hideTip(); return; }
     if (document.visibilityState === 'visible' && Date.now() - lastTry > EVERY - 1000) {
       lastTry = Date.now();
+      slowNote = false;
+      const slowTimer = setTimeout(() => { slowNote = true; paintState(); }, 6000);
       failed = !(await load(() => paint(true)).catch(() => false));
+      clearTimeout(slowTimer);
       paint(true);
     } else paintState();
     timer = setTimeout(tick, document.visibilityState === 'visible' ? 10_000 : 30_000);

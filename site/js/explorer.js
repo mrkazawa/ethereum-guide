@@ -103,7 +103,17 @@ async function ask(path, body) {
     }
   }
 }
-const rpc = async (method, params) => (await ask('/api/eth-rpc', { jsonrpc: '2.0', id: 1, method, params }))?.result ?? null;
+// JSON-RPC goes to a quick public node first; Blockscout is the fallback
+const RPC = 'https://ethereum-rpc.publicnode.com';
+async function rpc(method, params) {
+  const body = { jsonrpc: '2.0', id: 1, method, params };
+  try {
+    const r = await fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
+    const j = r.ok ? await r.json() : null;
+    if (j && !j.error) return j.result ?? null;
+  } catch {}
+  return (await ask('/api/eth-rpc', body))?.result ?? null;
+}
 
 const blocks = new Map(); // number and hash -> block, as JSON-RPC returns it
 let newest = { at: 0, b: null }, tips = { at: 0, list: [] };

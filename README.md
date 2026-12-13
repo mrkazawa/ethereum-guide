@@ -15,7 +15,7 @@ Sister site of [Bitcoin, Byte by Byte](https://github.com/mrkazawa/bitcoin-guide
 
 ## How it's built
 
-- Plain HTML, CSS and JavaScript modules in `site/`. No build step, no dependencies, no trackers. The home dashboard and the block explorer read live data from the public Blockscout API; everything else works offline.
+- Plain HTML, CSS and JavaScript modules in `site/`. No build step, no dependencies, no trackers. The home dashboard and the block explorer read live data from a public JSON-RPC node (PublicNode) and the public Blockscout API; everything else works offline.
 - Ethereum is written from scratch in `site/js/lib/` so students can read it: Keccak-256, RLP, secp256k1 with public key recovery, addresses and EIP-55, all five transaction types, the contract ABI, an EVM with real gas costs, Merkle Patricia tries with proofs, the EIP-1559 and blob fee rules, BIP 32/39.
 - `tests/` checks the library against known vectors and real chain data (the genesis block, the first transaction of 2015, a 2026 mainnet block whose hash, transaction hashes, senders and transactions root are all recomputed), validates every quiz pool, and enforces size budgets and style rules. The Docker build and CI run them. The EVM's gas numbers were cross-checked against `@ethereumjs/evm` (`tools/evm-diff.mjs`, dev only).
 

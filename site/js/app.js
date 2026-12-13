@@ -376,7 +376,7 @@ async function renderHome(main) {
 
   main.replaceChildren(h('div.home', dashSlot,
     h('footer.home-foot',
-      h('div', 'Live data: ', h('a', { href: 'https://eth.blockscout.com', rel: 'noopener', target: '_blank' }, 'Blockscout'), ' · No account, no tracking · ', h('a', { href: 'https://github.com/mrkazawa/ethereum-guide' }, 'Source on GitHub'), ' · ', h('code', 'docker run -p 8081:80 yoktian/ethereum-guide')),
+      h('div', 'Live data: ', h('a', { href: 'https://eth.blockscout.com', rel: 'noopener', target: '_blank' }, 'Blockscout'), ' and ', h('a', { href: 'https://ethereum.publicnode.com', rel: 'noopener', target: '_blank' }, 'PublicNode'), ' · No account, no tracking · ', h('a', { href: 'https://github.com/mrkazawa/ethereum-guide' }, 'Source on GitHub'), ' · ', h('code', 'docker run -p 8081:80 yoktian/ethereum-guide')),
       h('div', 'Teaching code only. Never paste a real private key or seed phrase into any website.'))));
 }
 
