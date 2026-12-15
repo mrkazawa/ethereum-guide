@@ -1,4 +1,4 @@
-/* Tokens. Design rules: CLAUDE.md §5 (white paper, black ink, ledger green for the active thing, no one-sided borders, 14 px minimum text). */
+/* Tokens. Design rules: CLAUDE.md §5 (white paper, black ink, Ethereum indigo for the active thing, no one-sided borders, 14 px minimum text). */
 @font-face { font-family: 'Atkinson Hyperlegible'; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/atkinson-400.woff2) format('woff2'); }
 @font-face { font-family: 'Atkinson Hyperlegible'; font-style: normal; font-weight: 700; font-display: swap; src: url(../fonts/atkinson-700.woff2) format('woff2'); }
 :root {
@@ -7,18 +7,18 @@
   --surface: #ffffff;
   --surface-2: #f3f5f6;
   --surface-3: #e6eaec;
-  --c1: #0b8457; --c2: #257de0; --c3: #b27300; /* chart hues: green, blue, amber; CVD-validated, never two in one chart */
+  --c1: #5b6ee8; --c2: #0e9384; --c3: #c96a0a; /* chart hues: indigo, teal, amber; never two in one chart */
   --border: #dde2e5;
   --border-2: #8c959d;
   --text: #16191d;
   --text-2: #3e454c;
   --muted: #4f5860;           /* 7:1 on white */
-  --link: #0b6e4f;
-  --accent: #0b6e4f;          /* ledger green: text and strokes */
-  --accent-fill: #0b6e4f;     /* fills: primary button, active step */
-  --accent-2: #085a40;
+  --link: #3948b8;
+  --accent: #3948b8;          /* Ethereum indigo: text and strokes */
+  --accent-fill: #3f51c7;     /* fills: primary button, active step */
+  --accent-2: #2e3a9e;
   --accent-ink: #ffffff;      /* text on accent fill */
-  --accent-soft: #e3f1ea;
+  --accent-soft: #eceffc;
   --good: #1f7a3a;
   --on-good: #ffffff;
   --good-soft: rgba(31, 122, 58, 0.1);
@@ -75,18 +75,18 @@
   --surface: #181b1e;
   --surface-2: #202427;
   --surface-3: #2a2f33;
-  --c1: #3fae7f; --c2: #338ced; --c3: #d28e05; /* chart hues (validated, dataviz) */
+  --c1: #8c9bf2; --c2: #2db5a3; --c3: #e0912b; /* chart hues: indigo, teal, amber */
   --border: #2f3539;
   --border-2: #6b747b;
   --text: #e8eaec;
   --text-2: #bfc5ca;
   --muted: #a7afb6;
-  --link: #6fcfa4;
-  --accent: #6fcfa4;
-  --accent-fill: #3fae7f;
-  --accent-2: #8fdcb9;
-  --accent-ink: #07130d;
-  --accent-soft: rgba(111, 207, 164, 0.14);
+  --link: #9aa8f5;
+  --accent: #9aa8f5;
+  --accent-fill: #7f8ff0;
+  --accent-2: #b4bef8;
+  --accent-ink: #0b1020;
+  --accent-soft: rgba(154, 168, 245, 0.14);
   --good: #79c98d;
   --on-good: #0d1a12;
   --good-soft: rgba(121, 201, 141, 0.12);

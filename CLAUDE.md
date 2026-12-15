@@ -53,14 +53,14 @@ The site must feel instant on a cheap phone on a slow connection.
 
 ## 5. Design: must not look AI-made or templated
 
-### Our look: white paper, black ink, ledger green
+### Our look: white paper, black ink, Ethereum indigo
 
-A clean technical book: white page, near-black text, gray hairlines, real data in monospace. One accent, **ledger green** (a nod to the shared ledger; the sister site uses the same green), marks only the thing that is active or actionable right now.
+A clean technical book: white page, near-black text, gray hairlines, real data in monospace. One accent, **Ethereum indigo** (the blue-violet of the Ethereum mark; the pale brand tone #627EEA fails contrast as text, so darker shades of the hue are used; the Bitcoin sister site uses ledger green), marks only the thing that is active or actionable right now.
 
 | Token | Rule |
 |---|---|
-| Color | White (`--bg`), ink (`--text`), grays (`--text-2`, `--muted`, `--border*`). **Ledger green** `--accent` / `--accent-fill` (#0b6e4f; white `--accent-ink` on it) for: the primary button, the current step, the selected tab or item, links, changed bits. `--accent-soft` for selected rows. Semantic good/bad/info and byte-field colors only where they carry meaning, always paired with text or an icon. All colors are CSS variables in `css/base.css`; never hard-code colors in widgets. |
-| Dark theme | Neutral graphite (#121416), not navy, not pure black. Lighter green. Same rules, no glow. |
+| Color | White (`--bg`), ink (`--text`), grays (`--text-2`, `--muted`, `--border*`). **Ethereum indigo** `--accent` (#3948b8) / `--accent-fill` (#3f51c7; white `--accent-ink` on it) for: the primary button, the current step, the selected tab or item, links, changed bits. `--accent-soft` for selected rows. Semantic good/bad/info and byte-field colors only where they carry meaning, always paired with text or an icon. All colors are CSS variables in `css/base.css`; never hard-code colors in widgets. |
+| Dark theme | Neutral graphite (#121416), not navy, not pure black. Lighter indigo. Same rules, no glow. |
 | Type | **Atkinson Hyperlegible** (`--sans`, self-hosted in `site/fonts/`, 400 and 700 only), made by the Braille Institute for legibility: sturdy strokes, I/l/1 and O/0 always distinct. Never a thin or light weight; use 400 for text and 700 for headings, labels and emphasis (500/600 snap to these). Hex, code, protocol numbers, section numbers: `--mono`. `--serif` only to quote print (the Times headline). Sentence case everywhere. |
 | Type size | **Body 17 px. Nothing below 14 px** (captions, labels, badges, hex, chart and figure labels included; the only exception is the 12 px `kbd` key cap). Smallest text ≥ 0.8 × body. De-emphasize with weight and color, never with tiny size. At most 3 sizes per component. Lesson figures never render below their viewBox width (they scroll sideways on phones), so their 14 px labels stay 14 px. The one exception: SVG text inside a widget drawing that scales with the panel may be set lower (never below 12) only if it renders ≥ 13 px at a 640 px panel; mark that line `/* svg-scaled */`. Full-width section dividers and table row lines are marked `/* divider */`. `tests/style.test.mjs` enforces all of this. |
 | Shape | Hairline 1 px borders. Radius `--r` (3 px) controls, `--r-lg` (6 px) max panels. **No shadows** except one subtle shadow on floating layers (popover, search, toast). |
@@ -73,7 +73,7 @@ Status and keys (learned the hard way)
 - Lesson status has **two states only** (user decision): **empty gray ring** = not completed, **solid green circle with a check** = completed (quiz passed). No "read" or "in progress" state. Always with a text label (title/aria-label). **No legend** for it (user decision): the check mark explains itself. Never a ring with a center dot: it reads as a radio button.
 - The current page is marked with a neutral highlight (gray fill + bold), never the same green as "passed".
 - Show progress where it matters: "2/5" quizzes passed per chapter, "N of 45 passed" overall.
-- **Data charts** (dashboard): follow the dataviz rules. Chart hues are `--c1` green, `--c2` blue, `--c3` amber (validated for colour blindness in both themes); one hue per chart, never all three in one chart. Bars ≤ 24 px with a 4 px rounded end, square at the baseline; lines 2 px with a 10% area wash; hairline solid grid; reference lines 1.5 px dashed in text-2 with their label; values and labels in text colours, never the series colour. Charts draw at 1 SVG unit = 1 px so their text stays 14 px. Every chart has a hover/tap tooltip.
+- **Data charts** (dashboard): follow the dataviz rules. Chart hues are `--c1` indigo, `--c2` teal, `--c3` amber; one hue per chart, never all three in one chart. Bars ≤ 24 px with a 4 px rounded end, square at the baseline; lines 2 px with a 10% area wash; hairline solid grid; reference lines 1.5 px dashed in text-2 with their label; values and labels in text colours, never the series colour. Charts draw at 1 SVG unit = 1 px so their text stays 14 px. Every chart has a hover/tap tooltip.
 - Every chart or drawing that uses color has a **legend with real swatches** (`legend()` in `ui/dom.js`: box, line, dash, dot, ring, outline) right under it. Never explain colors in prose ("green line = ...").
 
 Typography
