@@ -1,0 +1,90 @@
+<p class="tldr">A blob is 131,072 bytes of short-lived data that rides beside a block, and blob space has its own fee that rises when blocks carry more blobs than the target.</p>
+
+<h2>Data the EVM never reads</h2>
+<p>A <a data-l="rollups">rollup</a> needs Ethereum to publish its data long enough for others to check it. It does not need Ethereum to run that data or keep it forever. A <g-t>blob</g-t> is built for exactly that.</p>
+<ul>
+  <li>One blob is 4,096 pieces of 32 bytes: 131,072 bytes. A type-3 transaction (<g-t>EIP-4844</g-t>) can attach up to 6.</li>
+  <li>The transaction itself carries only a 32-byte <g-t>versioned hash</g-t> per blob: the byte <code>0x01</code>, then the last 31 bytes of the SHA-256 hash of the blob’s <g-t>KZG commitment</g-t>.</li>
+  <li>The blob travels beside the block, on the consensus side of the network. Nodes delete it after 4,096 epochs, about 18 days.</li>
+  <li>A contract can read the versioned hash, never the blob’s contents.</li>
+</ul>
+
+<figure class="fig"><svg viewBox="0 0 480 196" role="img" aria-label="An execution block holds a type-3 transaction with five 32-byte versioned hashes. Five blobs of 131,072 bytes each sit beside the block; each hash commits to one blob. The block is kept forever, the blobs are deleted after about 18 days.">
+<defs><marker id="ah-bl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1L10 5L0 9z"/></marker></defs>
+<text class="b" x="1" y="16">In the block</text><text class="b" x="282" y="16">Beside the block</text>
+<rect class="bx2" x="1" y="26" width="226" height="126" rx="3"/>
+<text x="12" y="48">type-3 transaction</text>
+<rect class="bx" x="12" y="58" width="204" height="82" rx="2"/>
+<text class="mono" x="22" y="80">01992f84…19858d</text>
+<text class="mono" x="22" y="102">01eeea55…dcc2c4</text>
+<text class="t2" x="22" y="126">and 3 more, 32 bytes each</text>
+<g><rect class="bx" x="282" y="26" width="32" height="126" rx="2"/><rect class="bx" x="322" y="26" width="32" height="126" rx="2"/><rect class="bx" x="362" y="26" width="32" height="126" rx="2"/><rect class="bx" x="402" y="26" width="32" height="126" rx="2"/><rect class="bx" x="442" y="26" width="32" height="126" rx="2"/></g>
+<path class="ln ac dash" d="M280 76H220" stroke-width="2" marker-end="url(#ah-bl)"/>
+<text class="tac b" x="250" y="66" text-anchor="middle">hash</text>
+<text class="t2" x="1" y="174">kept forever</text>
+<text class="t2" x="282" y="174">5 blobs × 131,072 bytes</text>
+<text class="t2" x="282" y="192">deleted after about 18 days</text>
+</svg><figcaption>The chain keeps 160 bytes of hashes; the 655,360 bytes they stand for are gone after 18 days.</figcaption></figure>
+
+<h2>A real blob transaction</h2>
+<p>This one is in block 26,620,797, sent to the address where OP Mainnet posts its batches:</p>
+<table>
+  <thead><tr><th>Field</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td>Blobs</td><td>5, so 5 versioned hashes, each starting with <code>01</code></td></tr>
+    <tr><td>Calldata</td><td>Empty: all the data is in the blobs</td></tr>
+    <tr><td>Gas limit</td><td>21,000, the cost of a plain transfer</td></tr>
+    <tr><td>Max fee per blob gas</td><td>1 gwei</td></tr>
+    <tr><td>Blob gas used</td><td>5 × 131,072 = 655,360</td></tr>
+  </tbody>
+</table>
+<p>The blob base fee of that block was 3,422,933 wei, far under the 1 gwei limit. The five blobs cost 655,360 × 3,422,933 wei, about 0.0000022 ETH.</p>
+
+<h2>A second fee market</h2>
+<p>Blobs do not use normal gas. Each one uses 131,072 <g-t>blob gas</g-t>, which has its own base fee and works like <a data-l="fee-market">the fee market</a> for gas.</p>
+<ol class="steps">
+  <li>A block has a target of 14 blobs and a maximum of 21.</li>
+  <li>Blob gas used above the target is added to a counter in the header, <code>excessBlobGas</code>. Blob gas below the target is taken off it, down to 0.</li>
+  <li>The blob base fee is <code>e^(excess ÷ 11,684,671)</code> wei, so it grows exponentially with the counter. Its floor is 1 wei.</li>
+</ol>
+<p>A full block of 21 blobs raises the fee by 8.2%. An empty block lowers it by 14.5%. A block at the target leaves it alone.</p>
+<p>One exception since December 2025 (EIP-7918): while the blob base fee is under 1/16 of the gas base fee, it cannot fall, and any blobs push it up.</p>
+
+<div data-widget="blob-fee-sim"></div>
+
+<div class="tip"><p>Choose <strong>Always full</strong> and press <strong>Produce 10</strong>: the fee more than doubles. Then try <strong>Always empty</strong>, and compare with <strong>Dencun 3/6</strong>.</p></div>
+
+<h2>More blobs, same nodes</h2>
+<table>
+  <thead><tr><th>Since</th><th>Upgrade</th><th>Target</th><th>Max</th></tr></thead>
+  <tbody>
+    <tr><td>March 2024</td><td>Dencun</td><td>3</td><td>6</td></tr>
+    <tr><td>May 2025</td><td>Pectra</td><td>6</td><td>9</td></tr>
+    <tr><td>December 2025</td><td>BPO1</td><td>10</td><td>15</td></tr>
+    <tr><td>January 2026</td><td>BPO2</td><td>14</td><td>21</td></tr>
+  </tbody>
+</table>
+<p>More blobs mean more data for every node to fetch. <g-t>PeerDAS</g-t>, live since December 2025, removes that limit: a node checks <g-t>data availability</g-t> by sampling small pieces of the blobs instead of downloading all of them. That is what made the last two raises possible.</p>
+
+<div class="key">
+  <ul>
+    <li>A blob is 131,072 bytes attached to a type-3 transaction; the transaction holds only a 32-byte versioned hash.</li>
+    <li>Blobs travel beside the block and are deleted after about 18 days. Contracts cannot read them.</li>
+    <li>Blob gas (131,072 per blob) has its own base fee, set by <code>excessBlobGas</code>.</li>
+    <li>Above the target of 14 the fee rises, below it falls, never under 1 wei.</li>
+    <li>PeerDAS lets nodes sample blob data, which allowed higher targets.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"A transaction carries 5 blobs. How much blob gas does it use?","input":["655360","655360 blob gas"],"hint":"131,072 per blob.","why":"5 × 131,072 = 655,360. Blob gas depends only on the number of blobs, not on how full they are."},
+  {"q":"The target is 14 blobs and a block carries 21. By how much does <code>excessBlobGas</code> grow?","input":["917504","917504 blob gas"],"hint":"Blobs above target × 131,072.","why":"(21 − 14) × 131,072 = 917,504. Only the blob gas above the target is added to the counter."},
+  {"q":"In the widget, switch to <strong>Dencun 3/6</strong>, choose <strong>Always full</strong> and produce one block. By what percentage does the fee change?","input":["12.5","12.5%","+12.5%","+12.5","12,5"],"why":"Under the first schedule a full block raised the fee by 12.5%. Later schedules react more gently: 8.2% per full block today."},
+  {"q":"The blob base fee is well above 1/16 of the gas base fee. Blocks carry exactly 14 blobs for an hour under today’s schedule. What does the blob base fee do?","a":["It stays where it is","It rises 8.2% per block","It falls to 1 wei","It follows the gas base fee"],"why":"At the target nothing is added to or taken from the excess, so the fee does not move. It rises only while blocks are above the target."},
+  {"q":"<code>excessBlobGas</code> is 0 and the next block has no blobs. What is the blob base fee?","a":["1 wei, the floor","0 wei: blobs become free","It turns negative","14.5% lower than 1 wei"],"why":"The excess cannot go below 0, and e^0 = 1, so the fee bottoms out at 1 wei."},
+  {"q":"A contract wants to read byte 100 of a blob that came with the current transaction. Can it?","a":["No: it can only see the blob’s versioned hash","Yes, by paying blob gas for the read","Yes, but only for about 18 days","No: blobs are encrypted"],"why":"Blobs never enter the EVM. The contract sees a 32-byte hash that commits to the blob, which is enough for a rollup to prove things about the data later."},
+  {"q":"You ask an ordinary node for a blob posted 30 days ago. What do you get?","a":["Nothing: it was deleted after about 18 days","The blob: block data is kept forever","Only its first 32 bytes","The blob, after paying its blob fee again"],"why":"Nodes keep blobs for 4,096 epochs, about 18 days. The versioned hash stays in the chain forever, the data does not."},
+  {"q":"What does a type-3 transaction contain for each of its blobs?","a":["A 32-byte versioned hash","All 131,072 bytes of the blob","The blob, compressed","Nothing: blobs are matched by order"],"why":"Only the hash is inside the transaction and the block. The blob itself travels beside the block and is checked against that hash."},
+  {"q":"The real transaction in this lesson set a max fee per blob gas of 1 gwei while the blob base fee was 3,422,933 wei. What did it pay per blob gas?","a":["3,422,933 wei","1 gwei","The average of the two","Nothing: it was under the limit"],"why":"The max is only a ceiling. Every blob in a block pays the block’s blob base fee, here about 0.0034 gwei."},
+  {"q":"Why could the blob target rise from 6 to 14 after PeerDAS?","a":["Nodes sample pieces of the data instead of fetching every blob","Blobs became smaller than 131,072 bytes","Blobs are now deleted after one day","Only rollup sequencers store blobs now"],"why":"With sampling, the work per node no longer grows with every added blob, so blocks can carry more. Blob size and the 18-day period did not change."}
+]</script></div>

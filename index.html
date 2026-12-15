@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ethereum, Byte by Byte</title>
+  <meta name="description" content="How Ethereum works, from the world computer down to the bytes: short lessons, each with something to click, change and break.">
+  <meta name="theme-color" content="#fbfcfd">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%233f51c7'/%3E%3Ctext x='16' y='23' font-family='Arial,sans-serif' font-weight='700' font-size='20' text-anchor='middle' fill='%23ffffff'%3E%CE%9E%3C/text%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/atkinson-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/atkinson-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/base.css?v=99d03820">
+  <link rel="stylesheet" href="css/components.css?v=99d03820">
+  <script>
+    // theme before first paint (light by default, dark if the system asks)
+    try { const t = JSON.parse(localStorage.getItem('ebb:v1') || '{}').theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); document.documentElement.dataset.theme = t; } catch {}
+  </script>
+  <link rel="modulepreload" href="js/lessons.js?v=99d03820">
+  <link rel="modulepreload" href="js/glossary.js?v=99d03820">
+  <link rel="modulepreload" href="js/ui/dom.js?v=99d03820">
+  <script type="module" src="js/app.js?v=99d03820"></script>
+</head>
+<body>
+  <div id="app"><div class="loading"><div class="spinner"></div></div></div>
+  <noscript><p style="padding:40px">This site needs JavaScript for its interactive lessons.</p></noscript>
+</body>
+</html>

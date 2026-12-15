@@ -1,0 +1,75 @@
+<p class="tldr">A seed phrase encodes one random number, and a wallet derives every account from it, so 12 words back up all of your keys.</p>
+
+<h2>One backup for every account</h2>
+<p>With random keys, every new account needs a new backup. An <g-t>HD wallet</g-t> fixes this: every key is <strong>derived</strong> from one secret, so one backup covers all of them.</p>
+<p>Ethereum wallets use the standards Bitcoin wrote for this, unchanged: BIP 39 for the words, BIP 32 for the tree, BIP 44 for the path.</p>
+
+<h2>Step 1: entropy → words</h2>
+<ol class="steps">
+  <li>Take 128 bits of <g-t>entropy</g-t> (256 for 24 words).</li>
+  <li>Add a checksum: the first 4 bits of its SHA-256 hash (8 bits for 24 words).</li>
+  <li>Cut the 132 bits into 12 groups of 11 bits. Each group (0-2047) picks a word from a fixed list of 2048.</li>
+</ol>
+<p>The words are the <g-t>seed phrase</g-t>: a way for people to write down the random number. The last word holds the checksum, so a wrong word is usually caught.</p>
+
+<h2>Step 2: words → seed</h2>
+<p>The phrase goes through 2048 rounds of HMAC-SHA512 and comes out as a 64-byte seed. The slowness is on purpose: it makes guessing phrases expensive.</p>
+
+<h2>Step 3: seed → tree</h2>
+<p>One more hash of the seed gives the master private key and a <g-t>chain code</g-t>. Each child key is computed from its parent’s key, its chain code and an index number. Children have children, and so on.</p>
+
+<div data-widget="hd-tree"></div>
+
+<div class="tip"><p>The widget starts with a phrase everyone knows, <code>test test … junk</code>. Scroll to step 5, then type any passphrase in step 2 and press <strong>Make seed</strong>: all five addresses change.</p></div>
+
+<h2>The path to an account</h2>
+<p>A <g-t>derivation path</g-t> says which branch to follow. Ethereum accounts sit at:</p>
+<pre>m / 44' / 60' / 0' / 0 / i</pre>
+<p>44′ names the BIP 44 layout and 60′ is Ethereum’s coin number. Wallets leave the next two at 0 and count up the last number: index 0 is the first account a wallet shows, index 1 the second.</p>
+
+<figure class="fig"><svg viewBox="0 0 480 104" role="img" aria-label="Path m / 44′ / 60′ / 0′ / 0 / i: purpose, coin and account are hardened and need the parent’s private key; change and index are normal steps; the index is the part a wallet counts up, one per account">
+<defs><marker id="ah-hdeth" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="ah" d="M0 1L10 5L0 9z"/></marker></defs>
+<g text-anchor="middle">
+<text class="t2 sm" x="200" y="14">hardened: needs the private key</text><text class="t2 sm" x="400" y="14">normal</text>
+<path class="ln" d="M92 30V22H308V30M332 30V22H468V30"/>
+<rect class="bx2" x="12" y="36" width="56" height="36" rx="3"/><rect class="bx" x="92" y="36" width="56" height="36" rx="3"/><rect class="bx" x="172" y="36" width="56" height="36" rx="3"/><rect class="bx" x="252" y="36" width="56" height="36" rx="3"/><rect class="bx" x="332" y="36" width="56" height="36" rx="3"/><rect class="acs ac" x="412" y="36" width="56" height="36" rx="3" stroke-width="1.4"/>
+<text class="mono" x="40" y="59">m</text><text class="mono" x="120" y="59">44′</text><text class="mono" x="200" y="59">60′</text><text class="mono" x="280" y="59">0′</text><text class="mono" x="360" y="59">0</text><text class="mono" x="440" y="59">i</text>
+<g class="ln" marker-end="url(#ah-hdeth)"><path d="M69 54H90"/><path d="M149 54H170"/><path d="M229 54H250"/><path d="M309 54H330"/><path d="M389 54H410"/></g>
+<text class="mut sm" x="40" y="94">master</text><text class="mut sm" x="120" y="94">purpose</text><text class="mut sm" x="200" y="94">coin</text><text class="mut sm" x="280" y="94">account</text><text class="mut sm" x="360" y="94">change</text><text class="mut sm" x="440" y="94">index</text>
+</g>
+</svg><figcaption>Only the last number changes from one account to the next; everything before it is the same for every Ethereum wallet that follows BIP 44.</figcaption></figure>
+
+<p>An apostrophe (′) marks a <g-t>hardened</g-t> step: it needs the parent’s private key. The two normal steps at the end can also be derived from the parent’s public key and chain code.</p>
+
+<h2>Same phrase, same accounts</h2>
+<p>The whole chain of steps is fixed, so the same phrase gives the same accounts in every wallet. Restoring a wallet is deriving the keys again.</p>
+<p>That is why the widget’s phrase gives <code>0xf39F…2266</code> as its first account in development tools such as Hardhat and Anvil: they all walk the same path.</p>
+<p>A wallet that uses another path shows other addresses for the same phrase. The funds have not moved; that wallet is looking at a different branch.</p>
+
+<h2>The passphrase</h2>
+<p>An optional <g-t>passphrase</g-t> is mixed in at step 2. Each passphrase gives a valid seed and a completely different set of accounts. A wrong one raises no error: it opens an empty wallet.</p>
+
+<div class="warn"><p>The phrase is every key at once, on every chain. Anyone who sees it controls all the accounts. Never type a real phrase into a website, and never use a phrase you found in a tutorial.</p></div>
+
+<div class="key">
+  <ul>
+    <li>Seed phrase = entropy + checksum, cut into 11-bit groups → words.</li>
+    <li>2048 rounds of HMAC-SHA512 turn words + passphrase into a 64-byte seed.</li>
+    <li>The seed grows a tree of keys. Ethereum accounts sit at m/44′/60′/0′/0/i.</li>
+    <li>Same phrase and path → same accounts in every wallet. Another passphrase → other accounts.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"You pick 12 random words from the BIP 39 list. Roughly 1 in how many such phrases has a valid checksum?","input":["16","sixteen"],"hint":"The 12-word checksum is 4 bits.","why":"The last word must contain the right 4 checksum bits, and 2<sup>4</sup> = 16. That is why a wrong word is usually, but not always, caught."},
+  {"q":"Step 1 of the widget shows each word of <code>test test … junk</code> with its number in the word list. What is the number of <code>junk</code>?","input":["970"],"hint":"Each word tile shows the word and its index (0-2047).","why":"“junk” is word 970 and “test” is word 1788. The words are only a readable way to write 11-bit numbers."},
+  {"q":"A wallet lists Account 1, Account 2, Account 3. Which index <code>i</code> in <code>m/44′/60′/0′/0/i</code> belongs to Account 3?","input":["2"],"hint":"The index starts at 0.","why":"Indexes count from 0, so the third account is index 2. Answering 3 names the fourth account."},
+  {"q":"You restore your seed phrase but type a different passphrase than when you made the wallet. What happens?","a":["A valid but different wallet opens, empty","The wallet rejects it: the checksum fails","The same wallet opens; it only locks the app","You get the same keys with new addresses"],"why":"The passphrase goes into the seed, so a different one gives a different key tree. The checksum covers only the words, so nothing warns you."},
+  {"q":"Why does turning words into a seed use 2048 rounds of HMAC-SHA512 instead of one?","a":["To make every guess of a phrase slow","To give the seed exactly 2048 bits","One round for each word in the list","To add a checksum to the final seed"],"why":"The slowness is deliberate: an attacker testing phrases pays 2048 rounds per guess. The seed is 64 bytes (512 bits), and the 2048-word list is a separate coincidence."},
+  {"q":"What is path <code>m/44′/60′/0′/0/3</code>?","a":["The fourth Ethereum account of the phrase","The third Ethereum account of the phrase","The first account on the chain with ID 3","The fourth account, on the Bitcoin branch"],"why":"60′ is Ethereum’s coin number and the last number is the index, counted from 0, so index 3 is the fourth account. The path has nothing to do with chain IDs."},
+  {"q":"You restore your phrase in another wallet and see unknown addresses with zero balance. The words were accepted and you never set a passphrase. What is the most likely cause?","a":["That wallet derives along another path","The ether was moved by the old wallet","The checksum of the phrase has failed","The seed expires when it is restored twice"],"why":"Same seed, different branch: the wallet shows other addresses and finds nothing on them. The funds have not moved, and a failed checksum would have rejected the words."},
+  {"q":"A tutorial uses the phrase <code>test test … junk</code>, and you see that its first account <code>0xf39F…2266</code> holds some ether on mainnet. Is it yours to keep safe if you import the phrase?","a":["No: everyone knows the phrase and can spend from it","Yes: the first one to import it owns the account","Yes, once you add a password in the wallet app","No: accounts from known phrases cannot sign"],"why":"Whoever knows the phrase can derive the same private keys and sign. Importing gives no ownership, and an app password protects only the copy on your device."},
+  {"q":"Step 3 of the widget splits 64 bytes into two colored halves. What are they?","a":["Master private key and chain code","Master public key and private key","Entropy and its checksum","Seed phrase and passphrase"],"why":"The left 32 bytes are the master private key, the right 32 bytes the chain code needed to derive children. The public key is computed from the private key afterward."},
+  {"q":"Your phrase leaks, but you only ever used it on a test network. What is at risk?","a":["Every account of the phrase, on every chain","Only the accounts on that test network","Only account 0; the others stay hidden","Nothing, until a passphrase leaks too"],"why":"The phrase gives every key of the tree, and the same keys work on every chain. Without a passphrase in use, nothing else is needed."},
+  {"q":"In the widget’s tree, the nodes 44′, 60′ and 0′ carry an apostrophe. What does it mean?","a":["Hardened: they need the parent’s private key","Encrypted: they open with the passphrase","Frozen: their addresses cannot receive ether","Shared: anyone can derive them from an address"],"why":"The apostrophe marks hardened steps, which only the parent’s private key can derive. The last two steps of the path are normal ones."}
+]</script></div>

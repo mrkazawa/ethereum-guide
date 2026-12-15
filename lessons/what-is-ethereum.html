@@ -1,0 +1,73 @@
+<p class="tldr">Ethereum is one shared computer that nobody owns: thousands of machines hold the same data, run the same transactions and check each other’s results.</p>
+
+<h2>One computer, many copies</h2>
+<p>A bank keeps its records on its own servers, and you have to trust the bank. <g-t>Ethereum</g-t> keeps its records on thousands of independent computers called <g-t k="node">nodes</g-t>. Anyone can run one, and no node is in charge.</p>
+<p>Every node holds a full copy of the same <g-t>state</g-t>: how much <g-t>ether</g-t> each account owns, plus every program stored on the network and that program’s data.</p>
+
+<h2>A transaction changes the state</h2>
+<p>The state changes in one way only: someone sends a signed <g-t>transaction</g-t>, such as “pay Bob 1 ETH” or “run this program”.</p>
+<figure class="fig"><svg viewBox="0 0 480 132" role="img" aria-label="The state before holds Alice 10 ETH, Bob 5 ETH and a counter at 0. The transaction Alice pays Bob 1 ETH turns it into the state after: Alice 9 ETH, Bob 6 ETH, counter still 0">
+<defs><marker id="ah-wie" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="t2" x="1" y="14">State before</text>
+<rect class="bx" x="1" y="24" width="140" height="96" rx="3"/>
+<text x="12" y="48">Alice</text><text class="mono" x="130" y="48" text-anchor="end">10 ETH</text>
+<text x="12" y="77">Bob</text><text class="mono" x="130" y="77" text-anchor="end">5 ETH</text>
+<text x="12" y="106">Counter</text><text class="mono" x="130" y="106" text-anchor="end">0</text>
+<rect class="acs" x="160" y="24" width="160" height="46" rx="3"/>
+<text class="b" x="240" y="43" text-anchor="middle">Transaction</text>
+<text class="sm" x="240" y="61" text-anchor="middle">Alice pays Bob 1 ETH</text>
+<path class="ln" d="M147 90H332" marker-end="url(#ah-wie)"/>
+<text class="t2 sm" x="240" y="112" text-anchor="middle">same rules on every node</text>
+<text class="t2" x="339" y="14">State after</text>
+<rect class="bx" x="339" y="24" width="140" height="96" rx="3"/>
+<text x="350" y="48">Alice</text><text class="mono tac b" x="468" y="48" text-anchor="end">9 ETH</text>
+<text x="350" y="77">Bob</text><text class="mono tac b" x="468" y="77" text-anchor="end">6 ETH</text>
+<text x="350" y="106">Counter</text><text class="mono" x="468" y="106" text-anchor="end">0</text>
+</svg><figcaption>Old state plus one transaction gives exactly one new state.</figcaption></figure>
+<p>The rules contain no randomness and no opinions. The same state and the same transaction give the same new state on every machine.</p>
+
+<h2>Every node checks everything</h2>
+<ol class="steps">
+  <li>You send your transaction to one node.</li>
+  <li>That node passes it to the nodes it is connected to, and they pass it on, until all of them have it.</li>
+  <li>Each node runs the transaction itself and updates its own copy of the state.</li>
+</ol>
+<p>No node takes another node’s word for the result. A node that reports something else is not argued with: the others have already computed the answer, so they ignore it.</p>
+
+<div data-widget="world-computer"></div>
+
+<div class="tip"><p>Send 1 ETH and watch each node run it. Then switch on <strong>Node 4 cheats</strong> and send again: compare the fingerprints.</p></div>
+
+<p>The fingerprint is a <g-t>hash</g-t> of the node’s state. Equal states give equal fingerprints, so nodes compare one short value instead of every balance.</p>
+
+<h2>More than payments</h2>
+<p>The counter in the simulation is a tiny program. Ethereum runs programs of any size the same way, on every node. That is why people call it a world computer: tokens, exchanges and loans are all programs on it.</p>
+<p>The rest of this chapter covers each part once, without math:</p>
+<ul>
+  <li><a data-l="accounts-basics"></a>: who owns what.</li>
+  <li><a data-l="transactions-basics"></a>: how you ask for a change, and what it costs.</li>
+  <li><a data-l="contracts-basics"></a>: the programs.</li>
+  <li><a data-l="blocks-basics"></a>: how nodes agree on the order of transactions.</li>
+  <li><a data-l="pos-basics"></a>: who gets to add the next block.</li>
+</ul>
+
+<div class="key">
+  <ul>
+    <li>Ethereum is run by thousands of nodes. None of them is in charge.</li>
+    <li>The state is every balance and every program with its data. Each node has a full copy.</li>
+    <li>Only a transaction changes the state, and the rules give one possible result.</li>
+    <li>Each node re-runs every transaction, so a wrong result is ignored, not trusted.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"In the simulation, node 4 cheats and reports Bob with 100 ETH too many. What do the other nodes do?","a":["They run the transaction themselves and ignore node 4","They accept it, because node 4 answered first","They average the five results into one balance","They stop until an administrator picks a winner"],"why":"Each node computes the result itself, so a different answer from one node changes nothing for the rest. Nobody averages or waits for a referee: there is none."},
+  {"q":"In the simulation Alice starts with 10 ETH and Bob with 5 ETH. You send 1 ETH to Bob twice. How many ETH does Bob have on every honest node?","input":["7","7 eth","7eth"],"why":"5 + 1 + 1 = 7. Every honest node applies the same two transactions to the same starting state, so all of them show 7."},
+  {"q":"The counter starts at 0. You call <code>increment()</code> three times with no cheating. What is the counter on node 5?","input":["3","three"],"why":"Each call adds 1 on every node, so after three calls every copy shows 3. Node 5 is not behind: it ran the same three transactions."},
+  {"q":"Two honest nodes start from the same state and run the same transactions in the same order. How do their results compare?","a":["They are identical","They differ by small rounding errors","They match only after the nodes sync","They depend on each node’s clock"],"why":"The rules have no randomness, so the same input gives the same output everywhere. Nothing needs syncing afterwards, and clocks or hardware play no part."},
+  {"q":"A node operator edits their own copy of the state to give themselves 1,000 ETH. What is the effect?","a":["Only that one copy is wrong","The network adopts it after a few minutes","Every node now shows the extra 1,000 ETH","The operator can spend it until someone notices"],"why":"Other nodes never copy a balance from someone else: they compute it from transactions. Spending the fake ether needs a transaction, and every honest node would reject it."},
+  {"q":"In the simulation Alice has 0 ETH left and you send 1 ETH to Bob again. What happens?","a":["Every node rejects it the same way","Alice’s balance drops to −1 ETH","Some nodes accept it and others refuse","Bob receives 1 ETH that is created for him"],"why":"All nodes apply the same rule: you cannot send what you do not have. Because the rule is the same everywhere, they all refuse and stay in agreement."},
+  {"q":"Which of these can change Ethereum’s state?","a":["A signed transaction","A node restarting","A vote among node operators","A request from the largest node"],"why":"A transaction is the only input to the state. Nodes restarting or operators agreeing among themselves changes nothing, because every other node keeps following the rules."},
+  {"q":"A new node joins and wants to know the correct balances. Whose word does it have to take?","a":["Nobody’s: it can re-run the transactions and check","The node that has been online the longest","The company that wrote its software","The majority of the nodes it connects to"],"why":"Every transaction is public and the rules are fixed, so a node can compute the state itself. That is the difference from a bank, where you rely on the bank’s records."},
+  {"q":"What does the state of Ethereum contain?","a":["All balances, programs and their data","Only the balances of every account","The list of all nodes and their locations","Every node operator’s login details"],"why":"The state is everything Ethereum knows right now: who owns how much ether, and each stored program with its data. Programs are part of it, not only balances."}
+]</script></div>

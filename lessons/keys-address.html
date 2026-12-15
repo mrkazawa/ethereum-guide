@@ -1,0 +1,68 @@
+<p class="tldr">A private key is a random number, the public key is a curve point computed from it, and the address is the last 20 bytes of that point’s Keccak-256 hash.</p>
+
+<h2>Three steps, each one-way</h2>
+<ol class="steps">
+  <li><strong>Private key.</strong> Pick a random 256-bit number (32 bytes). Whoever knows this <g-t>private key</g-t> controls the account.</li>
+  <li><strong>Public key.</strong> Multiply the base point G of <g-t>secp256k1</g-t> by the private key. The result is a point: x and y, 32 bytes each, 64 bytes together.</li>
+  <li><strong>Address.</strong> Hash those 64 bytes with <g-t>Keccak-256</g-t>. Throw away the first 12 bytes of the hash and keep the last 20.</li>
+</ol>
+
+<div data-widget="address-pipeline"></div>
+
+<div class="tip"><p>The toy key is the number 1, so its public key is G itself. Press <strong>Flip a bit</strong>: one bit of the key changes, and the new address shares only a few characters with the old one, by chance.</p></div>
+
+<h2>Why the address is safe to share</h2>
+<p>Nobody can run a step backward. Getting the private key from the public key means undoing the curve multiplication (<a data-l="elliptic-curves"></a>). Getting the public key from the address means undoing a hash (<a data-l="keccak"></a>).</p>
+<p>Guessing does not work either. There are about 2<sup>256</sup> private keys, so two people never pick the same one, as long as the number is truly random.</p>
+
+<h2>One address on every chain</h2>
+<p>Nothing in the three steps names a network. The same private key gives the same <g-t>address</g-t> on mainnet, on a testnet and on every other chain that uses Ethereum’s rules.</p>
+<p>The balances are separate. Each chain keeps its own state, with its own entry for that address.</p>
+
+<h2>Contracts have an address but no key</h2>
+<p>A <g-t>contract account</g-t> also has a 20-byte address, and it looks no different. It was not made from a key: it is computed from the creator’s address when the contract is deployed (<a data-l="deploy"></a>).</p>
+<p>So no private key exists for it, and nobody can sign for it. Only the contract’s code decides what it does.</p>
+
+<h2>A wallet stores keys, not ether</h2>
+<p>A <g-t>wallet</g-t> is a keyring. Your ether is a number in Ethereum’s state, stored next to your address on every node. The wallet holds the private key that can sign transactions for that address.</p>
+
+<figure class="fig"><svg viewBox="0 0 460 126" role="img" aria-label="The wallet holds the private key; the Ethereum state holds the address with its balance and nonce; only a signature travels from the wallet to the network">
+<defs><marker id="ah-keysaddr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<text x="85" y="18" text-anchor="middle" class="b">Wallet</text>
+<rect x="10" y="28" width="150" height="62" rx="3" class="bx"/>
+<text x="85" y="54" text-anchor="middle" class="mono sm">private key</text>
+<text x="85" y="76" text-anchor="middle" class="mut sm">never leaves</text>
+<text x="360" y="18" text-anchor="middle" class="b">Ethereum state</text>
+<rect x="270" y="28" width="180" height="62" rx="3" class="bx2"/>
+<text x="360" y="54" text-anchor="middle" class="mono sm">0x7E5F…5Bdf</text>
+<text x="360" y="76" text-anchor="middle" class="mut sm">balance, nonce</text>
+<path d="M160 59H267" class="ln ac" marker-end="url(#ah-keysaddr)"/>
+<text x="214" y="50" text-anchor="middle" class="tac sm">signature</text>
+<text x="85" y="114" text-anchor="middle" class="t2 sm">on your device</text>
+<text x="360" y="114" text-anchor="middle" class="t2 sm">on every node</text>
+</svg><figcaption>The ether never sits in the wallet: the key stays on your device, and only signatures travel to the network.</figcaption></figure>
+
+<p>Delete the wallet app and the ether is still there. Lose the key and nobody can ever move it. Copy the key and the copy controls the account as fully as you do.</p>
+
+<div class="key">
+  <ul>
+    <li>Private key (32 random bytes) → public key (64 bytes) → Keccak-256 → last 20 bytes = address.</li>
+    <li>Every step is one-way, so an address can be public.</li>
+    <li>The same key gives the same address on every Ethereum-style chain, with separate balances.</li>
+    <li>A contract has an address but no private key.</li>
+    <li>A wallet holds keys. The ether lives in the state.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"In the address builder, set the private key to <code>2</code>. What are the first four hex characters of the address after <code>0x</code>?","input":["2b5a","2B5A"],"hint":"Type 2 into the private key field and read step 4.","why":"Key 2 gives 0x2B5AD5c4…D6cF. It shares nothing with the address of key 1 (0x7E5F…), although the keys differ by one."},
+  {"q":"Keccak-256 outputs 32 bytes, and the address keeps the last 20. How many bytes of the hash are thrown away?","input":["12"],"hint":"32 minus what is kept.","why":"32 − 20 = 12 bytes are dropped from the front. Answering 20 names the part that is kept."},
+  {"q":"How many bytes go into Keccak-256 when an address is made from a public key?","input":["64"],"hint":"x and y of the point.","why":"The input is x followed by y, 32 bytes each, so 64 bytes. The 32-byte private key is never hashed."},
+  {"q":"With the toy key 1, step 2 of the widget shows a point starting <code>79be667e…</code>. What is that point?","a":["The base point G itself, since 1 × G = G","The private key padded to 64 bytes","The Keccak-256 hash of the number 1","A random point picked by the browser"],"why":"The public key is private key × G, and 1 × G is G. Nothing is hashed or random at this step."},
+  {"q":"You press <strong>Flip a bit</strong> and the widget reports that 3 of 40 hex characters are the same as before. What does that tell you?","a":["Nothing: a few characters match by pure chance","The two keys are 7.5% similar","Three bytes of the public key stayed equal","The flipped bit was one of the last three"],"why":"With 16 possible characters, 2 or 3 of 40 match by chance. The hash destroys every link between similar keys and their addresses."},
+  {"q":"A stranger knows your address. What can they work out from it?","a":["Nothing about your keys","Your public key, by reversing the hash","Your private key, given enough time","The first 12 bytes that were dropped"],"why":"The address is part of a hash, and a hash cannot be run backward. They can look up its balance in the public state, but no key follows from the address."},
+  {"q":"You use the same private key on mainnet and on another chain that runs Ethereum’s rules. What do you get there?","a":["The same address, with a separate balance","A different address, made from the chain ID","The same address and the same balance","No address until you register the key"],"why":"The three steps never mention a network, so the address is identical. Each chain has its own state, so the balances are unrelated."},
+  {"q":"Your phone with the wallet app is destroyed, but you still have the private key on paper. Where is your ether?","a":["In the state, as before; import the key","Gone, because it was stored in the app","Frozen until the old phone signs a release","Moved to a new address made by the backup"],"why":"A wallet stores the key, not the ether. The balance sits in the state on every node, and any wallet that holds the key can sign for it."},
+  {"q":"A contract sits at address <code>0xdAC1…1ec7</code>. Who holds its private key?","a":["Nobody: the address was not made from a key","The account that deployed the contract","The validators, who share it between them","Whoever calls the contract first"],"why":"A contract address is computed from its creator’s address, not from a key, so no private key exists. The deployer’s key signs only for the deployer’s own account."},
+  {"q":"Spot the mistake: “An address is the first 20 bytes of the Keccak-256 hash of the private key.”","a":["It is the last 20 bytes, of the public key’s hash","It is the last 20 bytes, of the private key’s hash","It is the first 20 bytes, of the public key’s hash","It is all 32 bytes of the public key’s hash"],"why":"Two things are wrong: the hash is taken over the 64-byte public key, and the last 20 bytes are kept, not the first."}
+]</script></div>

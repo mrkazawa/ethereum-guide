@@ -1,0 +1,71 @@
+<p class="tldr">RLP turns byte strings and nested lists into one run of bytes by putting a prefix in front of each item that says “string or list” and “how long”.</p>
+
+<h2>Two kinds of item</h2>
+<p><g-t>RLP</g-t> (Recursive Length Prefix) knows only two things: a <strong>string</strong> of bytes, and a <strong>list</strong> of items. A list may hold strings and other lists. Transactions, block headers and <g-t>trie</g-t> nodes are all stored and hashed as RLP.</p>
+<p>Every item starts with a prefix byte. Its value tells the reader what follows.</p>
+
+<figure class="fig"><svg viewBox="0 0 460 166" role="img" aria-label="The first byte decides the kind of item: 00 to 7f is a single byte that is its own encoding, 80 to b7 a string of 0 to 55 bytes, b8 to bf a longer string, c0 to f7 a list with a payload of 0 to 55 bytes, f8 to ff a longer list">
+<text x="120" y="20" text-anchor="middle" class="mono sm">00 – 7f</text>
+<text x="278" y="20" text-anchor="middle" class="mono sm">80 – b7</text>
+<text x="388" y="20" text-anchor="middle" class="mono sm">c0 – f7</text>
+<rect x="10" y="30" width="220" height="34" class="bx"/>
+<rect x="230" y="30" width="96" height="34" class="bx infos"/>
+<rect x="326" y="30" width="14" height="34" class="info"/>
+<rect x="340" y="30" width="96" height="34" class="bx acs"/>
+<rect x="436" y="30" width="14" height="34" class="acf"/>
+<text x="120" y="52" text-anchor="middle" class="t">the byte is the item</text>
+<text x="278" y="52" text-anchor="middle" class="t">string</text>
+<text x="388" y="52" text-anchor="middle" class="t">list</text>
+<text x="278" y="84" text-anchor="middle" class="mut sm">0–55 bytes</text>
+<text x="388" y="84" text-anchor="middle" class="mut sm">0–55 bytes</text>
+<path d="M333 64V108" class="ln"/>
+<text x="340" y="124" text-anchor="end" class="t2 sm"><tspan class="mono">b8 – bf</tspan>  string of 56 bytes or more</text>
+<path d="M443 64V138" class="ln"/>
+<text x="450" y="154" text-anchor="end" class="t2 sm"><tspan class="mono">f8 – ff</tspan>  list with 56 bytes or more inside</text>
+</svg><figcaption>All 256 possible first bytes, in order: the range a byte falls in says what kind of item starts there.</figcaption></figure>
+
+<h2>Strings</h2>
+<ol class="steps">
+  <li><strong>One byte below <code>0x80</code></strong> is its own encoding. <code>0f</code> stays <code>0f</code>.</li>
+  <li><strong>0 to 55 bytes:</strong> the prefix <code>0x80 + length</code>, then the bytes. The text “dog” is <code>64 6f 67</code>, so it becomes <code>83 64 6f 67</code>. The empty string is just <code>80</code>.</li>
+  <li><strong>56 bytes or more:</strong> the prefix <code>0xb7 +</code> the number of bytes needed to write the length, then the length, then the bytes. A 1,024-byte string starts <code>b9 04 00</code>.</li>
+</ol>
+
+<h2>Lists</h2>
+<p>Encode every item, join the results, and call that the payload. Then apply the same two length rules with different base values: <code>0xc0 + length</code> for a payload of 0 to 55 bytes, <code>0xf7 +</code> length-of-length for more.</p>
+<p>In <code>["cat", "dog"]</code> each item encodes to 4 bytes, so the payload is 8 bytes and the prefix is <code>c8</code>: <code>c8 83 63 61 74 83 64 6f 67</code>.</p>
+
+<div data-widget="rlp-lab"></div>
+
+<p>Tap a row of the tree to find its bytes. Try <strong>nested lists</strong>, then <strong>56 bytes</strong> to see a length byte appear. <strong>Real transaction</strong> loads one from mainnet: its first byte <code>02</code> is the transaction type, not RLP, and everything after it is one list of 12 items.</p>
+
+<h2>Numbers</h2>
+<p>RLP has no number type. A number is written as a big-endian string with no leading zero bytes: 1,024 is <code>04 00</code>, encoded <code>82 04 00</code>. Zero has no bytes at all, so it is the empty string, <code>80</code>.</p>
+<p>Each value has exactly one valid encoding, because hashes are taken over these bytes. Switch to <strong>Decode hex</strong> and paste <code>0x8100</code>: a single small byte must not have a prefix, so decoders reject it.</p>
+
+<h2>No types</h2>
+<p>RLP bytes do not say what they mean. <code>83 63 61 74</code> is the text “cat” and also the number 6,513,012. The reader must already know the format: in a transaction, which item is the <g-t>nonce</g-t> and which is the address is fixed by position.</p>
+
+<div class="key">
+  <ul>
+    <li>RLP encodes strings of bytes and lists of items, nothing else.</li>
+    <li>Strings: one small byte is itself; else <code>0x80 + length</code>; from 56 bytes <code>0xb7 +</code> length-of-length.</li>
+    <li>Lists: the same with <code>0xc0</code> and <code>0xf7</code>, counted over the payload in bytes.</li>
+    <li>Numbers are big-endian with no leading zeros; zero is <code>80</code>.</li>
+    <li>The bytes carry no types or names. The format gives them meaning.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"Encode the text “dog” (bytes <code>64 6f 67</code>) in RLP. Answer in hex.","input":["83646f67"],"hint":"Three bytes: prefix 0x80 + 3.","why":"A 3-byte string gets the prefix 0x83, then its bytes: 83 64 6f 67. The prefix counts bytes, not letters or bits."},
+  {"q":"Encode the number 1,024 in RLP. Answer in hex.","input":["820400"],"hint":"1,024 is 0x0400: two bytes, big-endian.","why":"The number becomes the 2-byte string 04 00, and a 2-byte string has the prefix 0x82. Padding it to more bytes would add leading zeros, which RLP forbids."},
+  {"q":"A list’s items encode to 8 bytes in total. What is the list’s prefix byte, in hex?","input":["c8"],"hint":"Lists start at 0xc0.","why":"0xc0 + 8 = 0xc8. The 8 is the payload length in bytes, as in [\"cat\", \"dog\"], not the number of items."},
+  {"q":"How is the number 0 encoded?","a":["<code>80</code>","<code>00</code>","<code>81 00</code>","<code>c0</code>"],"why":"Zero has no bytes once leading zeros are dropped, so it is the empty string, 80. The byte 00 is a different item: a string holding one zero byte. c0 is the empty list."},
+  {"q":"How is the number 15 encoded?","a":["<code>0f</code>","<code>81 0f</code>","<code>8f</code>","<code>80 0f</code>"],"why":"15 is the single byte 0x0f, which is below 0x80, so it is its own encoding. 81 0f adds a prefix that the rules forbid for a small byte."},
+  {"q":"A string is exactly 56 bytes long. How does its encoding begin?","a":["<code>b8 38</code>","<code>b8</code>, then the 56 bytes","<code>b7 38</code>","<code>f8 38</code>"],"why":"56 no longer fits the short form, so the prefix is 0xb7 + 1 (one length byte) = b8, followed by the length 0x38 = 56. b8 alone is the tempting mistake: 0x80 + 56 lands in the long-string range."},
+  {"q":"You paste <code>0x8100</code> into the decoder. What does it report?","a":["Invalid: a single byte below 0x80 must not have a prefix","Valid: a string holding the one byte 00","Valid: the number 0","Invalid: one more byte is needed"],"why":"The byte 00 must be written as plain 00. Allowing 81 00 too would give one value two encodings, and so two different hashes."},
+  {"q":"A decoder reads the prefix <code>c8</code>. What comes next?","a":["A list whose payload is 8 bytes","A list of exactly 8 items","A string of 8 bytes","A string of 72 bytes"],"why":"c0 to f7 means a list, and the offset from c0 is the payload length in bytes. How many items those 8 bytes hold is found only by decoding them."},
+  {"q":"You are handed the bytes <code>83 63 61 74</code> with no other information. What do they hold?","a":["A 3-byte string; text or number, RLP does not say","The text “cat”, because the prefix 83 marks text","The number 6,513,012, because RLP stores numbers","A list holding three single-byte items"],"why":"RLP only knows strings and lists. Whether those 3 bytes are “cat” or 6,513,012 depends on the format the reader expects."},
+  {"q":"The real transaction in the lab starts <code>02 f8 6c …</code>. What is the <code>02</code>?","a":["The transaction type; the RLP list starts at <code>f8</code>","An RLP item: the single byte 2","The number of length bytes that follow","The prefix of a 2-item list"],"why":"A typed transaction is one type byte followed by an RLP list. f8 6c then means: a list whose payload length, 0x6c = 108 bytes, is written in one length byte."},
+  {"q":"What is the RLP encoding of <code>[ [], [] ]</code>, a list of two empty lists?","a":["<code>c2 c0 c0</code>","<code>c0 c0</code>","<code>c2</code>","<code>c2 80 80</code>"],"why":"Each empty list is c0, so the payload is 2 bytes and the outer prefix is 0xc0 + 2 = c2. 80 would be an empty string, not an empty list."}
+]</script></div>

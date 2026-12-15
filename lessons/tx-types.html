@@ -1,0 +1,64 @@
+<p class="tldr">The first byte of a transaction names its format, so Ethereum can add new kinds of transaction without breaking the old ones; five exist today.</p>
+
+<h2>The type byte</h2>
+<p>At first there was one transaction format: a bare <g-t>RLP</g-t> list. Every change to it would have broken old wallets.</p>
+<p>Since 2021 (<g-t>EIP-2718</g-t>) a new format is a <g-t>typed transaction</g-t>: one type byte, then whatever fields that type defines. The old format stays valid and is now called type 0, or legacy.</p>
+<p>A node tells them apart from the first byte alone:</p>
+
+<figure class="fig"><svg viewBox="0 0 440 124" role="img" aria-label="The 256 possible values of the first byte. 00 to 7f is a type byte, of which 01 to 04 are in use. 80 to bf never starts a transaction. c0 to ff is the start of an RLP list, which means a legacy transaction.">
+<rect class="acs ac" x="10" y="30" width="210" height="36" rx="2"/><text class="b" x="115" y="53" text-anchor="middle">a type byte</text>
+<rect class="bx dash" x="220" y="30" width="105" height="36" rx="2"/><text class="t2 sm" x="272" y="53" text-anchor="middle">never</text>
+<rect class="bx2" x="325" y="30" width="105" height="36" rx="2"/><text class="b" x="377" y="53" text-anchor="middle">legacy</text>
+<text class="mono sm t2" x="10" y="20">00</text><text class="mono sm t2" x="220" y="20" text-anchor="middle">80</text><text class="mono sm t2" x="325" y="20" text-anchor="middle">c0</text><text class="mono sm t2" x="430" y="20" text-anchor="end">ff</text>
+<text class="sm t2" x="10" y="88">in use: <tspan class="mono">01 02 03 04</tspan></text>
+<text class="sm t2" x="430" y="88" text-anchor="end">an RLP list starts here</text>
+<text class="sm mut" x="10" y="112">First byte of the raw transaction, all 256 values</text>
+</svg><figcaption>A legacy transaction begins with its list header, which is always c0 or higher, so it can never be mistaken for a type byte.</figcaption></figure>
+
+<div data-widget="tx-types"></div>
+
+<div class="tip"><p>Step from type 0 to type 4 and watch the marked fields: each type keeps the earlier fields and adds its own.</p></div>
+
+<h2>The five types</h2>
+<table>
+  <thead><tr><th>Type</th><th>Since</th><th>What it added</th></tr></thead>
+  <tbody>
+    <tr><td>0 · Legacy</td><td>2015</td><td>One <g-t>gas price</g-t>. The chain ID is packed into <code>v</code></td></tr>
+    <tr><td>1 · Access list</td><td>2021</td><td>Chain ID as its own field, and an <g-t>access list</g-t></td></tr>
+    <tr><td>2 · Fee market</td><td>2021</td><td>Max fee and max priority fee: <a data-l="fee-market"></a></td></tr>
+    <tr><td>3 · Blob</td><td>2024</td><td>Blob hashes and a max blob fee: <a data-l="blobs"></a></td></tr>
+    <tr><td>4 · Set code</td><td>2025</td><td>An authorization list: <a data-l="smart-accounts"></a></td></tr>
+  </tbody>
+</table>
+
+<h2>What each one is for</h2>
+<p><strong>Legacy</strong> still works. Its single gas price counts as both its max fee and its max tip. Its signature ends in <code>v</code> = 35 + 2 × chain ID + <g-t>y parity</g-t>, so on mainnet <code>v</code> is 37 or 38.</p>
+<p><strong>Access list.</strong> The sender names the addresses and storage slots the transaction will touch and pays for them up front at a lower price: 2,400 gas per address instead of 2,600 for a first touch. Types 2, 3 and 4 carry this list too.</p>
+<p><strong>Fee market</strong> is the normal type today.</p>
+<p><strong>Blob.</strong> A <g-t>rollup</g-t> posts its data as <g-t k="blob">blobs</g-t> of 131,072 bytes. The blobs travel next to the transaction; the transaction holds only one 32-byte hash per blob, at most 6, and a separate max fee for <g-t>blob gas</g-t>.</p>
+<p><strong>Set code.</strong> Each authorization is signed by an account’s own key and says: run that contract’s code as mine. A plain key account gains the features of a contract without moving to a new address.</p>
+
+<h2>What a real block contains</h2>
+<p>Of the 77 transactions in block 26,620,797, 65 are type 2, 9 are legacy, 2 carry blobs, 1 sets code, and none is type 1. The bars in the widget show this share.</p>
+
+<div class="key">
+  <ul>
+    <li>A typed transaction = one type byte + the fields of that type. Legacy has no type byte.</li>
+    <li>Type 2 (fee market) is the normal one; type 0 still works.</li>
+    <li>Type 3 carries blob hashes for rollups; type 4 lets a key account use contract code.</li>
+    <li>New types add fields; they do not remove the old formats.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"A legacy transaction for mainnet (chain ID 1) is signed with y parity 0. What is its <code>v</code>?","input":["37","v=37","0x25"],"hint":"v = 35 + 2 × chain ID + y parity","why":"35 + 2 × 1 + 0 = 37. With y parity 1 it would be 38. A typed transaction stores chain ID and y parity as separate fields instead."},
+  {"q":"In the widget, how many of the 77 transactions of block 26,620,797 are type 2?","input":["65","65 of 77","65/77"],"why":"65 of 77: the fee market type is the normal one. The rest are 9 legacy, 2 blob and 1 set-code transaction."},
+  {"q":"A raw transaction begins with the byte <code>03</code>. What kind is it?","a":["A blob transaction","A legacy transaction with nonce 3","An access list transaction","A transaction with three fields"],"why":"A first byte below 80 is a type byte, and type 3 is the blob transaction. A legacy transaction would begin with its list header, c0 or higher."},
+  {"q":"Why can a node never mistake a legacy transaction for a typed one?","a":["Legacy bytes start at c0 or higher; type bytes are below 80","Legacy transactions are always shorter","Legacy transactions carry a version field","Nodes look up the block number first"],"why":"A legacy transaction is a bare RLP list and every list header is c0 or above. That leaves the low values free to act as type bytes."},
+  {"q":"A type-3 transaction posts 5 blobs. Where is the blob data?","a":["Next to the transaction, which holds only 5 hashes","Inside the transaction’s data field, after the calldata","Inside the transaction’s access list","Inside the authorization list"],"why":"The transaction carries one 32-byte hash per blob. The 131,072-byte blobs travel alongside it and are not part of the transaction’s own bytes."},
+  {"q":"Which field does a type-2 transaction have that a type-1 transaction lacks?","a":["Max priority fee","Access list","Chain ID","y parity"],"why":"Type 2 replaced the single gas price with max fee and max priority fee. Access list, chain ID and y parity were already introduced by type 1."},
+  {"q":"An old wallet still signs type-0 transactions. What do today’s nodes do with them?","a":["Accept them: the old format is still valid","Reject them: only type 2 or higher is allowed","Convert them to type 2 and re-sign them","Accept them only if the gas price is zero"],"why":"New types were added beside the old one, not in place of it. Nobody can convert a transaction: a different encoding would not match the signature."},
+  {"q":"A legacy transaction with a gas price of 5 gwei is included when the base fee is 3 gwei. What does the proposer get per gas?","a":["2 gwei","5 gwei","3 gwei","Nothing"],"why":"The single gas price acts as both max fee and max tip. 3 gwei is burned as the base fee and the remaining 2 gwei is the tip."},
+  {"q":"What does a type-4 transaction add?","a":["Signed permissions for accounts to run contract code","Hashes of blobs posted by a rollup","A second signature, made by the receiver of the payment","A max fee and a max priority fee"],"why":"The authorization list of EIP-7702 lets a key account use a contract’s code as its own. Blob hashes belong to type 3, the two fee fields to type 2."},
+  {"q":"What does a sender gain by listing an address in the access list?","a":["A lower price for the first touch of that address","A place ahead of the other transactions in the block","Permission to read that contract’s storage","A refund if the transaction runs out of gas"],"why":"Listed addresses cost 2,400 gas up front instead of 2,600 on first touch. It does not change ordering or permissions: any transaction can read any contract."}
+]</script></div>

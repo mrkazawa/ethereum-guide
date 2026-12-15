@@ -1,0 +1,57 @@
+<p class="tldr">A smart contract is a program stored at an address: anyone can call it, every node runs it the same way, and once deployed its code cannot be changed.</p>
+
+<h2>Code plus storage at an address</h2>
+<p>A <g-t>smart contract</g-t> is the contract account from <a data-l="accounts-basics">the accounts lesson</a>. Next to its balance it has two things:</p>
+<ul>
+  <li><strong>Code:</strong> a list of functions anyone can call.</li>
+  <li><strong><g-t>Storage</g-t>:</strong> the contract’s own data, kept in the state between calls.</li>
+</ul>
+<p>Most contracts are written in <g-t>Solidity</g-t>. Putting one on the network is called <g-t k="deploy">deploying</g-t> it: the code gets its own address and stays there.</p>
+
+<h2>It runs only when called</h2>
+<p>A contract never starts on its own. It has no timer and no background task. Its code runs when a transaction calls one of its functions, and the caller can send ether along with the call.</p>
+<figure class="fig"><svg viewBox="0 0 480 118" role="img" aria-label="Alice, an account with a key, sends a transaction to an exchange contract, which calls a token contract. Alice starts the chain; the two contracts run only when called">
+<defs><marker id="ah-ctb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="acs" x="1" y="22" width="100" height="56" rx="3"/><text class="b" x="51" y="46" text-anchor="middle">Alice</text><text class="t2 sm" x="51" y="66" text-anchor="middle">has a key</text>
+<rect class="bx" x="191" y="22" width="100" height="56" rx="3"/><text class="b" x="241" y="46" text-anchor="middle">Exchange</text><text class="t2 sm" x="241" y="66" text-anchor="middle">contract</text>
+<rect class="bx" x="379" y="22" width="100" height="56" rx="3"/><text class="b" x="429" y="46" text-anchor="middle">Token</text><text class="t2 sm" x="429" y="66" text-anchor="middle">contract</text>
+<path class="ln" d="M101 50H188" marker-end="url(#ah-ctb)"/><text class="sm" x="146" y="40" text-anchor="middle">transaction</text>
+<path class="ln" d="M291 50H376" marker-end="url(#ah-ctb)"/><text class="sm" x="335" y="40" text-anchor="middle">call</text>
+<text class="tac b sm" x="51" y="104" text-anchor="middle">starts it</text>
+<path class="ln dash" d="M191 88H479"/><text class="t2 sm" x="335" y="108" text-anchor="middle">run only when called</text>
+</svg><figcaption>A contract can call another contract, but the first step is always a transaction from an account with a key.</figcaption></figure>
+
+<h2>It does exactly what the code says</h2>
+<p>A call ends in one of two ways. Either the function finishes: storage is updated and the contract may record an <g-t>event</g-t>. Or it hits a failed check and <g-t k="revert">reverts</g-t>: every change is undone and the ether sent with the call goes back.</p>
+<p>Every node runs the same code on the same state, so all of them get the same outcome. No operator can make an exception.</p>
+
+<div data-widget="vending-contract"></div>
+
+<div class="tip"><p>Call <code>buy()</code> with 0.005 ETH, then with 0.02 ETH, and read the two lines that decided each result. Keep buying until the stock is 0.</p></div>
+
+<h2>It holds ether, and its code is permanent</h2>
+<p>The takings in the vending machine sit in the contract’s own balance. Only its code can move them, and this code has no function that pays ether out. That ether is locked for good.</p>
+<p>Nobody can fix that, not even the author: deployed code does not change. A fixed version has to be deployed as a new contract at a new address. This is why contracts are tested and audited before deployment.</p>
+<p>Going deeper: the machine that runs the code (<a data-l="evm"></a>), where the data lives (<a data-l="storage"></a>), how code gets on chain (<a data-l="deploy"></a>) and how some contracts work around permanent code (<a data-l="proxies"></a>).</p>
+
+<div class="key">
+  <ul>
+    <li>A contract is code plus storage at an address, with its own ether balance.</li>
+    <li>It runs only when a transaction calls it, never by itself.</li>
+    <li>A call either finishes and changes the state, or reverts and changes nothing.</li>
+    <li>Every node runs the same code, so nobody can bend the rules.</li>
+    <li>Deployed code is permanent, bugs included.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"The vending machine starts with <code>stock = 3</code>. You call <code>buy()</code> with 0.01 ETH twice. What is <code>stock</code> now?","input":["1","one"],"why":"Each successful call runs <code>stock -= 1</code>: 3 → 2 → 1. Both calls pass the two checks because the stock is above 0 and 0.01 ETH meets the price."},
+  {"q":"On a fresh vending machine you call <code>buy()</code> with 0.02 ETH, then with 0.01 ETH. What is <code>takings</code> in ETH?","input":["0.03","0.03 eth","0.03eth",".03","0,03"],"why":"The code runs <code>takings += msg.value</code>, the full amount sent: 0.02 + 0.01 = 0.03 ETH. It does not add the price; it adds whatever came with the call."},
+  {"q":"The vending machine has stock left and you call <code>buy()</code> with 0.005 ETH. What happens?","a":["It reverts with “too little ether”; nothing changes","It sells half an item for half the price","It keeps the 0.005 ETH and gives no item","It sells the item and records a debt"],"why":"<code>require(msg.value >= price)</code> fails, so the call reverts. A revert undoes everything, including the transfer of the 0.005 ETH, which stays with the caller."},
+  {"q":"The stock is 0 and you call <code>buy()</code> with 0.02 ETH. What happens?","a":["It reverts with “sold out”","It succeeds, because you paid double","It reverts with “too little ether”","It keeps the ether until stock arrives"],"why":"The first line of <code>buy()</code> checks <code>stock > 0</code> and fails before the amount is even looked at. The code has no waiting list, so nothing else can happen."},
+  {"q":"You call <code>buy()</code> with 0.02 ETH when the price is 0.01 ETH and there is stock. What happens to the extra 0.01 ETH?","a":["The contract keeps it: no line gives change","It is returned to you automatically","It buys a second item","It is paid to the validators"],"why":"The check is <code>msg.value >= price</code> and then all of <code>msg.value</code> is added to the takings. A contract does only what its lines say, and none of them sends change."},
+  {"q":"The shown contract has no function that sends ether out. What happens to the ether it collects?","a":["It stays in the contract for good","The author can withdraw it with their key","It returns to the buyers after a while","Validators collect it as a fee"],"why":"Only a contract’s code can move its ether, and this code never does. The author’s key gives no special access unless the code says so."},
+  {"q":"After deployment the author finds a bug in the contract. What can they do?","a":["Deploy a fixed contract at a new address","Edit the code at the same address","Ask the nodes to patch the code","Pause the contract with their key"],"why":"Deployed code does not change, for anyone. The author can only deploy a new contract; the old one keeps running as written."},
+  {"q":"A contract is meant to pay rent on the first day of every month. How does the payment get started?","a":["Someone must send a transaction each month","The contract’s timer wakes it up","The nodes run it when the date arrives","It runs by itself once it holds enough ether"],"why":"A contract has no timer and never runs on its own. Its code only executes when a transaction calls it, so somebody has to send that transaction."},
+  {"q":"Who can call the <code>buy()</code> function of the vending machine?","a":["Any account","Only the account that deployed it","Only accounts the author approved","Only nodes, on behalf of users"],"why":"The function is public and contains no check on who calls it, so every account can. A contract restricts callers only if its code says so."}
+]</script></div>

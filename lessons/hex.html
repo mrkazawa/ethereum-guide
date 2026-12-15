@@ -1,0 +1,96 @@
+<p class="tldr">Ethereum data is bytes written in hexadecimal after a <code>0x</code> prefix, numbers go biggest byte first and are often padded to 32 bytes, and every amount of ether is a whole number of wei.</p>
+
+<h2>Bits, bytes and hex</h2>
+<p>A computer stores everything as <g-t k="bit">bits</g-t>: 0 or 1. Eight bits make a <g-t>byte</g-t>, which can hold a number from 0 to 255.</p>
+<p><g-t k="hex">Hexadecimal</g-t> has 16 digits, <code>0-9</code> then <code>a-f</code>. One hex digit is exactly 4 bits, so <strong>two hex digits are one byte</strong>. Ethereum writes <code>0x</code> in front to say “this is hex”: <code>0xa7</code>.</p>
+
+<figure class="fig"><svg viewBox="0 0 360 164" role="img" aria-label="The byte 1010 0111 split into two groups of 4 bits, written as the hex digits a and 7">
+<defs><marker id="ah-nib" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<text x="30" y="51" text-anchor="end" class="mut sm">bits</text>
+<text x="30" y="124" text-anchor="end" class="mut sm">hex</text>
+<text x="56" y="22" text-anchor="middle" class="mut sm">8</text>
+<rect x="40" y="30" width="32" height="32" rx="3" class="bx"/>
+<text x="56" y="51" text-anchor="middle" class="mono">1</text>
+<text x="92" y="22" text-anchor="middle" class="mut sm">4</text>
+<rect x="76" y="30" width="32" height="32" rx="3" class="bx"/>
+<text x="92" y="51" text-anchor="middle" class="mono">0</text>
+<text x="128" y="22" text-anchor="middle" class="mut sm">2</text>
+<rect x="112" y="30" width="32" height="32" rx="3" class="bx"/>
+<text x="128" y="51" text-anchor="middle" class="mono">1</text>
+<text x="164" y="22" text-anchor="middle" class="mut sm">1</text>
+<rect x="148" y="30" width="32" height="32" rx="3" class="bx"/>
+<text x="164" y="51" text-anchor="middle" class="mono">0</text>
+<text x="212" y="22" text-anchor="middle" class="mut sm">8</text>
+<rect x="196" y="30" width="32" height="32" rx="3" class="bx"/>
+<text x="212" y="51" text-anchor="middle" class="mono">0</text>
+<text x="248" y="22" text-anchor="middle" class="mut sm">4</text>
+<rect x="232" y="30" width="32" height="32" rx="3" class="bx"/>
+<text x="248" y="51" text-anchor="middle" class="mono">1</text>
+<text x="284" y="22" text-anchor="middle" class="mut sm">2</text>
+<rect x="268" y="30" width="32" height="32" rx="3" class="bx"/>
+<text x="284" y="51" text-anchor="middle" class="mono">1</text>
+<text x="320" y="22" text-anchor="middle" class="mut sm">1</text>
+<rect x="304" y="30" width="32" height="32" rx="3" class="bx"/>
+<text x="320" y="51" text-anchor="middle" class="mono">1</text>
+<path d="M40 70V76H180V70" class="ln"/>
+<path d="M196 70V76H336V70" class="ln"/>
+<path d="M110 76V97" class="ln" marker-end="url(#ah-nib)"/>
+<path d="M266 76V97" class="ln" marker-end="url(#ah-nib)"/>
+<rect x="85" y="100" width="50" height="36" rx="3" class="bx acs"/>
+<text x="110" y="124" text-anchor="middle" class="mono b">a</text>
+<rect x="241" y="100" width="50" height="36" rx="3" class="bx acs"/>
+<text x="266" y="124" text-anchor="middle" class="mono b">7</text>
+<text x="110" y="156" text-anchor="middle" class="mut sm">8 + 2 = 10</text>
+<text x="266" y="156" text-anchor="middle" class="mut sm">4 + 2 + 1 = 7</text>
+</svg><figcaption>Each group of 4 bits is one hex digit, so the byte 1010 0111 is written <code>0xa7</code> (167 in decimal).</figcaption></figure>
+
+<p>Count digits to count bytes: an <g-t>address</g-t> is 20 bytes, so 40 hex digits after the <code>0x</code>. A <g-t>hash</g-t> is 32 bytes, so 64 digits.</p>
+
+<h2>Biggest byte first, in 32-byte words</h2>
+<p>A number that needs several bytes is written biggest byte first, the way people write numbers. This order is called <g-t>big-endian</g-t>, and the EVM, RLP and the ABI all use it: 1,024 is <code>0x0400</code>.</p>
+<p>The <g-t>EVM</g-t> works on <g-t k="word">words</g-t> of 32 bytes. A number stored in a word is a <g-t>uint256</g-t>: the number sits at the right end and zeros fill everything to its left.</p>
+
+<div data-widget="hex-converter"></div>
+
+<p>Press <strong>255</strong>, then <strong>256</strong>: one more and a second byte appears. Whatever you type, the word at the bottom stays 32 bytes long; only the number of zeros on the left changes.</p>
+
+<h2>Wei, gwei, ether</h2>
+<p>Ethereum has no decimal numbers. Every balance and every payment is a whole number of <g-t>wei</g-t>, the smallest unit. The bigger units are the same number with the decimal point moved.</p>
+<table>
+  <thead><tr><th>Unit</th><th>In wei</th><th>Used for</th></tr></thead>
+  <tbody>
+    <tr><td>wei</td><td>1</td><td>Every amount on chain</td></tr>
+    <tr><td><g-t>gwei</g-t></td><td>10⁹ = 1,000,000,000</td><td><g-t k="gas price">Gas prices</g-t></td></tr>
+    <tr><td><g-t>ether</g-t></td><td>10¹⁸</td><td>What people and wallets show</td></tr>
+  </tbody>
+</table>
+
+<div data-widget="units"></div>
+
+<p>Press <strong>Fee: 21,000 gas × 1 gwei</strong>. A plain transfer uses 21,000 <g-t>gas</g-t>, so at 1 gwei per gas it costs 21,000 gwei, which is 0.000021 ether. Then type <code>1.5</code> into the wei box and read the message.</p>
+
+<h2>Text is bytes too</h2>
+<p>Text becomes bytes through <g-t k="utf-8">UTF-8</g-t>: plain letters take 1 byte each, other symbols take more. In the converter above, <code>Ether Ξ</code> is 7 characters but 8 bytes.</p>
+
+<div class="key">
+  <ul>
+    <li>1 byte = 8 bits = two hex digits. Ethereum writes hex with a <code>0x</code> prefix.</li>
+    <li>Numbers are big-endian: biggest byte first.</li>
+    <li>A word is 32 bytes. A number in a word is padded with zeros on the left.</li>
+    <li>1 ether = 10¹⁸ wei, 1 gwei = 10⁹ wei. On chain there are only whole wei.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"Convert the hex byte <code>0x2a</code> to decimal.","input":["42"],"hint":"Left digit × 16 + right digit; a = 10.","why":"2 × 16 + 10 = 42. Each hex digit is worth 16 times the one to its right, so reading it as “2 and 10” side by side does not work."},
+  {"q":"The converter starts at 2015, which is <code>0x07df</code>: 2 bytes. How many zero bytes are added on the left to make it a 32-byte word?","input":["30"],"hint":"A word is 32 bytes in total.","why":"32 − 2 = 30 zero bytes of padding. Answering 60 counts hex digits, not bytes."},
+  {"q":"A gas price is 0.5 gwei. How many wei is that?","input":["500000000","5e8"],"hint":"1 gwei = 1,000,000,000 wei.","why":"0.5 × 10⁹ = 500,000,000 wei. On chain the price is stored as this whole number; “0.5” exists only on screen."},
+  {"q":"How many hex digits does a 32-byte hash have after the <code>0x</code>?","input":["64"],"hint":"Two hex digits per byte.","why":"32 bytes × 2 digits = 64. An address is shorter: 20 bytes, 40 digits."},
+  {"q":"In the converter you press 255, then 256. What happens to the byte tiles?","a":["A second tile appears: <code>01 00</code>","One tile now shows <code>100</code>","The tile wraps around to <code>00</code>","Two tiles appear: <code>ff 01</code>"],"why":"256 does not fit in one byte (the maximum is ff = 255), so it needs two: 01 00. A byte is always exactly two hex digits, so a three-digit tile cannot exist."},
+  {"q":"You read the two bytes <code>0x0400</code> from a transaction. Ethereum is big-endian. Which number is it?","a":["1,024","4","400","262,144"],"why":"Big-endian means the first byte is the biggest: 0x04 × 256 + 0x00 = 1,024. Reading it smallest byte first would give 4."},
+  {"q":"A contract expects the number 1 as a 32-byte word. Which bytes are correct?","a":["31 zero bytes, then <code>01</code>","<code>01</code>, then 31 zero bytes","32 bytes that are all <code>01</code>","Just the single byte <code>01</code>"],"why":"A number sits at the right end of the word and zeros fill the left. Putting 01 first would make it the biggest byte: an enormous number, not 1."},
+  {"q":"An account’s balance is stored as 1500000000000000000 wei. What does a wallet show?","a":["1.5 ether","15 ether","0.15 ether","1,500 ether"],"why":"1 ether is 10¹⁸ wei, so move the decimal point 18 places: 1.5. The unit strip in the widget shows the same split."},
+  {"q":"A plain transfer uses 21,000 gas. The gas price is 2 gwei. What is the fee?","a":["0.000042 ether","0.042 ether","42,000 ether","0.0000021 ether"],"why":"21,000 × 2 = 42,000 gwei, and 1 gwei is 10⁻⁹ ether, so 0.000042 ether. 42,000 is the fee in gwei, not in ether."},
+  {"q":"You type <code>1.5</code> into the wei box of the unit converter. What happens?","a":["An error: wei has no decimals","It rounds up to 2 wei","It shows 1.5 × 10⁻¹⁸ ether","It becomes 1.5 gwei instead"],"why":"Wei is the smallest unit and every amount is a whole number of it, so half a wei does not exist. Nothing is rounded silently."},
+  {"q":"A friend sends you an “address” with 64 hex digits after the <code>0x</code>. What can you tell?","a":["It is 32 bytes, too long for an address","It is 64 bytes, too long for an address","It is 20 bytes, the right size","Hex length says nothing about bytes"],"why":"Two hex digits make one byte, so 64 digits are 32 bytes: the size of a hash or a key, not of a 20-byte address."}
+]</script></div>

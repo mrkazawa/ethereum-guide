@@ -1,0 +1,80 @@
+<p class="tldr">A token is a contract that keeps a table of who owns how much, and ERC-20 is the list of functions every such contract agrees to offer.</p>
+
+<h2>A table inside a contract</h2>
+<p>Ether is built into Ethereum: every account has a balance field. A <g-t>token</g-t> is not built in. It is a <g-t>smart contract</g-t> whose <g-t>storage</g-t> holds a table: address → amount.</p>
+<p>So your tokens are not “in your wallet”. Your balance is one storage slot inside the token contract (<a data-l="storage">how a table maps to slots</a>). A wallet shows it by asking the contract <code>balanceOf(you)</code>.</p>
+<figure class="fig"><svg viewBox="0 0 480 178" role="img" aria-label="Your account holds only ether and a nonce. The token contract's storage holds a table with one row per holder; your token balance is the row with your address.">
+<defs><marker id="ah-tok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1L10 5L0 9z"/></marker></defs>
+<rect class="bx2" x="1" y="36" width="170" height="106" rx="3"/>
+<text class="b" x="13" y="59">Your account</text>
+<text class="t2" x="13" y="84">balance: 0.5 ETH</text>
+<text class="t2" x="13" y="106">nonce: 7</text>
+<text class="mut" x="13" y="128">no field for tokens</text>
+<rect class="bx" x="262" y="1" width="217" height="176" rx="3"/>
+<text class="b" x="274" y="24">Token contract</text>
+<text class="t2" x="274" y="46">storage: address → amount</text>
+<rect class="bx2" x="274" y="58" width="193" height="30" rx="2"/><text x="284" y="78">Ana</text><text class="mono" x="457" y="78" text-anchor="end">100</text>
+<rect class="bx2" x="274" y="94" width="193" height="30" rx="2"/><text x="284" y="114">Ben</text><text class="mono" x="457" y="114" text-anchor="end">50</text>
+<rect class="acs" x="274" y="130" width="193" height="30" rx="2"/><text class="b" x="284" y="150">you</text><text class="mono b" x="457" y="150" text-anchor="end">25</text>
+<path class="ln ac" d="M171 138H268" marker-end="url(#ah-tok)"/>
+<text class="tac" x="180" y="130">balanceOf</text>
+</svg><figcaption>Your account stores ether; your 25 tokens are a row in someone else’s contract.</figcaption></figure>
+
+<h2>ERC-20: the same functions everywhere</h2>
+<p><g-t>ERC-20</g-t> names the functions and <a data-l="events">events</a> a token contract must have. Because every token answers the same calls, a wallet or exchange written once works with all of them.</p>
+<table>
+  <thead><tr><th>Function</th><th>Selector</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>balanceOf(owner)</code></td><td><code>70a08231</code></td><td>Reads one row of the table</td></tr>
+    <tr><td><code>transfer(to, amount)</code></td><td><code>a9059cbb</code></td><td>Moves the caller’s tokens to <code>to</code></td></tr>
+    <tr><td><code>approve(spender, amount)</code></td><td><code>095ea7b3</code></td><td>Lets <code>spender</code> move up to <code>amount</code> of the caller’s tokens</td></tr>
+    <tr><td><code>allowance(owner, spender)</code></td><td><code>dd62ed3e</code></td><td>Reads what is left of that permission</td></tr>
+    <tr><td><code>transferFrom(from, to, amount)</code></td><td><code>23b872dd</code></td><td>Moves <code>from</code>’s tokens, using the caller’s allowance</td></tr>
+  </tbody>
+</table>
+<p>Every move logs a <code>Transfer</code> event and every approval an <code>Approval</code> event.</p>
+
+<h2>A real transfer</h2>
+<p>Sending tokens is a transaction <strong>to the token contract</strong> with value 0. The recipient appears only inside the <g-t>calldata</g-t>. This is a real mainnet transaction to the USDT contract <code>0xdAC17F958D2ee523a2206206994597C13D831ec7</code>; its data is 68 bytes:</p>
+<figure class="fig"><svg viewBox="0 0 480 172" role="img" aria-label="The 68 bytes of calldata: a 4-byte selector a9059cbb, a 32-byte word holding the recipient address, and a 32-byte word holding the amount 0x025c3f80.">
+<rect class="acs" x="1" y="4" width="92" height="30" rx="2"/><text class="mono" x="10" y="24">a9059cbb</text>
+<text class="t2" x="104" y="24">4 bytes: transfer(address,uint256)</text>
+<rect class="bx2" x="1" y="56" width="478" height="30" rx="2"/><text class="mono mut" x="10" y="76">00…00</text><text class="mono" x="66" y="76">74aa5387681505c806ff1e972b12cdfd01406828</text>
+<text class="t2" x="1" y="106">32 bytes: the recipient, padded with 12 zero bytes</text>
+<rect class="bx2" x="1" y="122" width="478" height="30" rx="2"/><text class="mono mut" x="10" y="142">00…00</text><text class="mono" x="66" y="142">025c3f80</text>
+<text class="t2" x="1" y="170">32 bytes: the amount, 0x025c3f80 = 39,600,000</text>
+</svg><figcaption>Calldata of a real USDT transfer: which function, to whom, how much (<a data-l="abi">how calldata is encoded</a>).</figcaption></figure>
+<p>Contracts store whole numbers only. USDT declares 6 <g-t>decimals</g-t>, so wallets show 39,600,000 as <strong>39.6 USDT</strong>.</p>
+
+<div data-widget="erc20-sim"></div>
+<div class="tip"><p>As Ana, transfer 25 to Ben, then try 500 and watch it revert. Then approve <strong>Unlimited</strong>, switch to <strong>Exchange</strong> and move everything Ana has.</p></div>
+
+<h2>Approve, then transferFrom</h2>
+<p>A contract cannot take your tokens. First you call <code>approve(spender, amount)</code>, which writes an <g-t>allowance</g-t>. Then the spender calls <code>transferFrom(you, to, amount)</code>. This is how an exchange collects the tokens you want to swap.</p>
+<div class="warn"><p>Many apps ask for an unlimited allowance (the largest 256-bit number) so you approve only once. If that contract is malicious or has a bug, it can move all your tokens of that kind, at any later time, with no new signature from you.</p></div>
+
+<h2>NFTs</h2>
+<p>An <g-t>NFT</g-t> contract (<g-t>ERC-721</g-t>) turns the table around: token id → owner. Each id has exactly one owner and there are no amounts or decimals. <code>ownerOf(id)</code> reads a row; a transfer writes a new owner into it.</p>
+
+<div class="key">
+  <ul>
+    <li>A token is a contract; your balance is a slot in its storage.</li>
+    <li>ERC-20 fixes the functions, so every wallet can handle every token.</li>
+    <li>A token transfer goes to the token contract with value 0; recipient and amount are in the calldata.</li>
+    <li><code>approve</code> + <code>transferFrom</code> lets a contract move your tokens: an unlimited approval trusts it forever.</li>
+    <li>ERC-721 maps token id → owner instead of address → amount.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"A token with 6 decimals: the amount word in a transfer’s calldata is 39,600,000. How many tokens does the wallet show?","input":["39.6","39.60","39.6 usdt","39.6 tokens"],"why":"6 decimals means the stored integer is divided by 1,000,000 for display: 39,600,000 ÷ 1,000,000 = 39.6. The contract itself only knows the integer."},
+  {"q":"In the simulator, TKN has 6 decimals. What integer amount does the calldata carry when you transfer 25 TKN?","input":["25000000","25000000 tkn"],"hint":"Shift the decimal point 6 places.","why":"25 × 10⁶ = 25,000,000 (0x17d7840 in the last word). Decimals exist only for display; the contract moves whole units."},
+  {"q":"Fresh simulator: Ana has 100 TKN, Ben has 50. Ana transfers 25 to Ben, then Ben transfers 80 to Cho. What is Ben’s balance in TKN at the end?","input":["75","75 tkn","75.0"],"why":"After Ana’s transfer Ben has 75. His transfer of 80 is more than 75, so it reverts and changes nothing."},
+  {"q":"You send 10 USDT to a friend. What is the <code>to</code> field of your transaction?","a":["The USDT contract’s address","Your friend’s address","Your own address, since the balance is yours","Empty, as when a contract is created"],"why":"The balance table lives in the USDT contract, so that is the account you call. Your friend’s address is an argument inside the calldata."},
+  {"q":"Where is your balance of an ERC-20 token stored?","a":["In a storage slot of the token contract","In your account’s balance field, next to your ether","In your wallet app, which syncs it to other devices","In the receipt of the last transfer you received"],"why":"An account has one balance field and it counts ether only. Token balances are rows in the token contract’s storage; the wallet reads them with balanceOf."},
+  {"q":"Ana has 100 TKN and approves the Exchange for 40. The Exchange calls <code>transferFrom(Ana, Exchange, 60)</code>. What happens?","a":["It reverts and nothing changes","40 TKN move and the allowance drops to 0","60 TKN move, because Ana’s balance covers it","60 TKN move and the allowance becomes −20"],"why":"transferFrom checks the allowance first: 60 is more than 40, so the whole call reverts. A revert never does part of the work."},
+  {"q":"A year ago Ana gave a contract an unlimited allowance for a token. Today she holds 500 of that token and the contract turns out to be malicious. What can it do?","a":["Move all 500 with transferFrom, without any new signature","Move only what Ana held on the day she approved","Nothing: an approval is used up by the first transferFrom","Nothing until Ana signs one more transaction for it"],"why":"An allowance is a number in the token’s storage that stays until it is spent or overwritten, and an unlimited one never runs down. It covers whatever Ana holds at the time of the call."},
+  {"q":"A wallet released in 2021 can show the balance of a token created today. Why?","a":["Every ERC-20 token answers the same balanceOf call","Ethereum keeps token balances inside each account","New tokens must register with wallet makers first","Wallets download a list of all balances from the block header"],"why":"ERC-20 is a shared interface: the wallet sends the same balanceOf call to any token address. Nothing about tokens is stored in the account itself."},
+  {"q":"Ben holds 50 TKN and calls <code>transfer(Cho, 80)</code>. What does the token contract do?","a":["Reverts: no balance changes","Sends Cho the 50 TKN that Ben has","Sends 80 and sets Ben’s balance to −30","Sends 80 and records that Ben owes the contract 30"],"why":"The contract checks the balance first and reverts when it is too low. Balances are unsigned integers: there are no negative balances and no partial transfers."},
+  {"q":"What does the table of an ERC-721 (NFT) contract map?","a":["Token id → owner","Address → amount","Owner → image file","Token id → last sale price"],"why":"Each NFT is one id with exactly one owner. Address → amount is the ERC-20 table, where units are interchangeable."}
+]</script></div>

@@ -1,0 +1,88 @@
+<p class="tldr">The EVM is a small stack machine that every node runs the same way: it reads a contract’s bytecode one opcode at a time, and every step has a price in gas.</p>
+
+<h2>One machine, run by everyone</h2>
+<p>A contract’s code is <g-t>bytecode</g-t>: a row of bytes. To run it, a node feeds the bytecode and the call’s input into the <g-t>EVM</g-t>.</p>
+<p>The EVM cannot see the computer’s clock, its files or the network, and it cannot make a random number. Nothing in it can differ between two computers, so every <g-t>node</g-t> gets exactly the same result. That is how thousands of nodes agree on what a contract did.</p>
+
+<h2>The parts</h2>
+<ul>
+  <li><strong><g-t>Program counter</g-t>:</strong> the position of the next <g-t>opcode</g-t> in the bytecode.</li>
+  <li><strong><g-t>Stack</g-t>:</strong> the working area. Each item is a 32-byte <g-t>word</g-t>; it holds at most 1,024 of them. Opcodes take their inputs from the top and push the result back.</li>
+  <li><strong><g-t>Memory</g-t>:</strong> a scratch array of bytes. It starts empty in every call.</li>
+  <li><strong><g-t>Storage</g-t>:</strong> the contract’s permanent data (<a data-l="storage">next lesson</a>).</li>
+  <li><strong>Gas counter:</strong> how much <g-t>gas</g-t> is left. Every opcode lowers it.</li>
+</ul>
+<figure class="fig"><svg viewBox="0 0 460 214" role="img" aria-label="The bytecode 60 02 60 03 01 with the program counter at byte 2; a stack holding the value 2, an empty memory and storage with two zero slots; stack and memory are wiped when the call ends, storage is kept">
+<defs><marker id="ah-evm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="t2" x="10" y="27">bytecode</text>
+<rect class="bx" x="96" y="8" width="38" height="28" rx="2"/><text class="mono" x="115" y="27" text-anchor="middle">60</text>
+<rect class="bx" x="138" y="8" width="38" height="28" rx="2"/><text class="mono" x="157" y="27" text-anchor="middle">02</text>
+<rect class="bx acs" x="180" y="8" width="38" height="28" rx="2"/><text class="mono b" x="199" y="27" text-anchor="middle">60</text>
+<rect class="bx" x="222" y="8" width="38" height="28" rx="2"/><text class="mono" x="241" y="27" text-anchor="middle">03</text>
+<rect class="bx" x="264" y="8" width="38" height="28" rx="2"/><text class="mono" x="283" y="27" text-anchor="middle">01</text>
+<text class="t2" x="450" y="27" text-anchor="end">gas left 99,997</text>
+<path class="ln" d="M199 62V40" marker-end="url(#ah-evm)"/>
+<text x="199" y="78" text-anchor="middle">program counter: 2</text>
+<text class="b" x="10" y="106">stack</text><rect class="bx2" x="10" y="112" width="130" height="60" rx="3"/>
+<rect class="bx" x="20" y="128" width="110" height="28" rx="2"/><text class="mono" x="75" y="147" text-anchor="middle">2</text>
+<text class="b" x="165" y="106">memory</text><rect class="bx2" x="165" y="112" width="130" height="60" rx="3"/><text class="mut" x="230" y="147" text-anchor="middle">empty</text>
+<text class="b" x="320" y="106">storage</text><rect class="bx2" x="320" y="112" width="130" height="60" rx="3"/>
+<text class="mono" x="385" y="137" text-anchor="middle">slot 0 = 0</text><text class="mono" x="385" y="159" text-anchor="middle">slot 1 = 0</text>
+<path class="ln" d="M10 180v6H295v-6"/><text class="t2" x="152" y="206" text-anchor="middle">wiped when the call ends</text>
+<path class="ln" d="M320 180v6H450v-6"/><text class="t2" x="385" y="206" text-anchor="middle">kept forever</text>
+</svg><figcaption>The machine after one step: the program counter has moved to byte 2, the stack holds one word, and only storage would outlive the call.</figcaption></figure>
+
+<h2>Five bytes, step by step</h2>
+<p>The code <code>60 02 60 03 01</code> adds 2 and 3. <code>60</code> is PUSH1: it pushes the one byte that follows it. <code>01</code> is ADD.</p>
+<table>
+  <thead><tr><th>Position</th><th>Bytes</th><th>Opcode</th><th>Stack after</th><th>Gas</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td><code>60 02</code></td><td>PUSH1 2</td><td>2</td><td>3</td></tr>
+    <tr><td>2</td><td><code>60 03</code></td><td>PUSH1 3</td><td>3, 2</td><td>3</td></tr>
+    <tr><td>4</td><td><code>01</code></td><td>ADD</td><td>5</td><td>3</td></tr>
+  </tbody>
+</table>
+<p>Total: 9 gas. The program counter goes 0, 2, 4 because each PUSH1 takes its data byte with it.</p>
+
+<div data-widget="evm-debugger"></div>
+
+<p>Press <strong>Step</strong> three times and compare with the table. Then open <strong>Count down</strong> and watch the program counter jump backwards.</p>
+
+<h2>Every step has a price</h2>
+<p>The price of an opcode follows the work it causes for every node. ADD costs 3 gas. Writing a new storage slot costs 22,100, because every node must keep that value for good. Open <strong>Store and load</strong> to see it.</p>
+<p>The gas limit also guarantees that every run ends. Open <strong>Run out of gas</strong>: an endless loop stops as soon as its 100 gas is spent.</p>
+
+<h2>Four ways to end</h2>
+<table>
+  <thead><tr><th>Ending</th><th>Changes</th><th>Gas</th></tr></thead>
+  <tbody>
+    <tr><td>STOP</td><td>Kept</td><td>Unused gas returned</td></tr>
+    <tr><td>RETURN</td><td>Kept, and bytes from memory are handed back</td><td>Unused gas returned</td></tr>
+    <tr><td><g-t k="revert">REVERT</g-t></td><td>Undone; bytes are handed back (usually an error message)</td><td>Unused gas returned</td></tr>
+    <tr><td><g-t>Exceptional halt</g-t>: out of gas, too few stack items, a jump to a wrong place</td><td>Undone</td><td>All of it is consumed</td></tr>
+  </tbody>
+</table>
+<p>Code that simply runs off its last byte ends as if with STOP.</p>
+
+<div class="key">
+  <ul>
+    <li>Bytecode is a row of one-byte opcodes; the program counter walks through it.</li>
+    <li>Values are 32-byte words on a stack of at most 1,024 items.</li>
+    <li>Memory lasts one call; storage is permanent.</li>
+    <li>Every opcode costs gas, so every run ends.</li>
+    <li>REVERT undoes changes and returns unused gas; an exceptional halt takes all the gas.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"The code <code>60 02 60 03 01</code> runs. How much gas do its three instructions use in total?","input":["9","9 gas","nine"],"why":"PUSH1, PUSH1 and ADD cost 3 gas each: 3 + 3 + 3 = 9."},
+  {"q":"After <code>PUSH1 7</code>, <code>PUSH1 5</code>, <code>ADD</code>, which number is on top of the stack? (decimal)","input":["12","twelve","c","0c"],"why":"ADD pops 5 and 7 and pushes their sum, 12. The two inputs are gone from the stack."},
+  {"q":"The program counter is at 0, on <code>60 02</code> (PUSH1 2). Where is it after this step?","a":["At 2: PUSH1 has a data byte","At 1: every instruction is one byte","At 0, until ADD uses the value","At 32: stack items are 32 bytes"],"why":"The opcode is one byte, but PUSH1 is followed by one byte of data that is not an instruction. The next opcode is at position 2."},
+  {"q":"In the debugger’s <strong>Store and load</strong> preset, which step costs the most gas?","a":["SSTORE: 22,100","SLOAD: 2,100","The first PUSH: 3","STOP: 21,000"],"why":"Writing a new storage slot costs 22,100 gas because every node keeps it for good. The SLOAD right after it costs only 100, and STOP is free."},
+  {"q":"A run starts an endless loop with a gas limit of 100. What happens?","a":["It halts when the gas is spent, and all 100 gas is consumed","It halts when the gas is spent, and the unused gas is refunded","It runs until the block is full, then stops free of charge","The node refuses to start code that contains a loop"],"why":"Each pass through the loop costs gas, so the run stops when none is left. Running out of gas is an exceptional halt: nothing is left to refund."},
+  {"q":"A contract writes to storage and then executes REVERT. What is the result?","a":["The write is undone; unused gas returns","The write is undone; all gas is consumed","The write stays; only the gas is lost","The write stays until the next block"],"why":"REVERT undoes every change but returns the gas that was not used. Losing all the gas is what an exceptional halt does, not REVERT."},
+  {"q":"A call puts a value into memory. A later transaction calls the same contract. What does memory hold at its start?","a":["Nothing: memory starts empty in every call","The old value: memory belongs to the contract","The old value, but reading it costs 2,100 gas","The old value until 1,024 words are used"],"why":"Memory is a scratch area for one call. Only storage carries data from one call to the next."},
+  {"q":"The whole code is <code>PUSH1 1</code>, <code>ADD</code>. What happens at ADD?","a":["Exceptional halt: the stack has too few items","ADD treats the missing value as 0 and pushes 1","REVERT, and the unused gas is returned","ADD is skipped and the run ends normally"],"why":"ADD needs two items and finds one. That is a stack underflow, an exceptional halt that consumes all the gas. Try it in the debugger."},
+  {"q":"In the <strong>Count down</strong> preset the counter starts at 3. How many times does JUMPI run?","input":["3","three","3 times"],"why":"The counter goes 2, 1, 0 and JUMPI runs after each subtraction: it jumps back twice and falls through once, on 0."},
+  {"q":"Why is the EVM built so that it cannot read the computer’s clock or the network?","a":["So every node gets the same result","So contracts run faster than normal programs","So the bytecode stays below 1,024 bytes","So gas does not have to be measured"],"why":"Nodes re-run every transaction and must agree on the new state. Anything that could differ between two computers would break that agreement."}
+]</script></div>

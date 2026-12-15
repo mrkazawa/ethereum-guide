@@ -1,0 +1,67 @@
+<p class="tldr">Calldata is a 4-byte selector that names the function, followed by the arguments as 32-byte words.</p>
+
+<h2>One entry point, many functions</h2>
+<p>Every call to a contract starts its bytecode at byte 0. Which function runs is decided by the first 4 bytes of the <g-t>calldata</g-t>: the <g-t>selector</g-t>. Compiled code begins by comparing those 4 bytes with the selector of each function and jumping to the one that matches.</p>
+<p>The rules for building calldata are the <g-t>ABI</g-t>. Wallets, apps and contracts all follow them, so they can talk to any contract.</p>
+
+<h2>The selector</h2>
+<ol class="steps">
+  <li>Write the signature: the function name and its argument types, no spaces, no argument names. <code>transfer(address,uint256)</code></li>
+  <li>Hash that text with <g-t>Keccak-256</g-t>: <code>a9059cbb2ab09eb2…47c9049b</code></li>
+  <li>Keep the first 4 bytes: <code>a9059cbb</code></li>
+</ol>
+
+<h2>Arguments are 32-byte words</h2>
+<p>Each simple value takes one <g-t>word</g-t>. Numbers and addresses are padded with zeros on the left.</p>
+<p>This is the calldata of a real USDT transfer in block 26,620,797, 68 bytes in all:</p>
+<table>
+  <thead><tr><th>Bytes</th><th>Hex</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>0–3</td><td><code>a9059cbb</code></td><td>transfer(address,uint256)</td></tr>
+    <tr><td>4–35</td><td><code>000…00 74aa5387…01406828</code></td><td>to: 12 zero bytes, then the 20-byte address</td></tr>
+    <tr><td>36–67</td><td><code>000…00 025c3f80</code></td><td>amount: 0x025c3f80 = 39,600,000</td></tr>
+  </tbody>
+</table>
+<p>USDT counts in units of 0.000001 (6 decimals), so 39,600,000 units are 39.6 USDT. The transaction’s own value field is 0: the token amount exists only in the calldata.</p>
+
+<div data-widget="abi-lab"></div>
+
+<p>Change one digit of the amount and find the word that moves. Then switch to <strong>Decode calldata</strong> and break the first byte.</p>
+
+<h2>Strings and arrays point elsewhere</h2>
+<p>A string, a <code>bytes</code> value or an array has no fixed size, so it cannot sit in one word. In its place stands an <strong>offset</strong>: the position where its data starts, counted from the first argument word. At that position comes the length, then the data, padded with zeros on the right.</p>
+<figure class="fig"><svg viewBox="0 0 440 150" role="img" aria-label="The calldata of setGreeting with the string hello: the selector a4136862, a word holding the offset 0x20, a word holding the length 5, and a word holding the five bytes of hello followed by zeros; the offset points at the length word">
+<defs><marker id="ah-abi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="mut mono" x="52" y="29" text-anchor="end">0x00</text><rect class="bx acs" x="60" y="10" width="96" height="28" rx="2"/><text class="mono" x="70" y="29">a4136862</text><text class="t2" x="168" y="29">selector, 4 bytes</text>
+<text class="mut mono" x="52" y="63" text-anchor="end">0x04</text><rect class="bx" x="60" y="44" width="330" height="28" rx="2"/><text class="mono" x="70" y="63">00…0020</text><text class="t2" x="168" y="63">offset to the string’s data</text>
+<text class="mut mono" x="52" y="97" text-anchor="end">0x24</text><rect class="bx" x="60" y="78" width="330" height="28" rx="2"/><text class="mono" x="70" y="97">00…0005</text><text class="t2" x="168" y="97">length: 5 bytes</text>
+<text class="mut mono" x="52" y="131" text-anchor="end">0x44</text><rect class="bx" x="60" y="112" width="330" height="28" rx="2"/><text class="mono" x="70" y="131">68656c6c6f 00…</text><text class="t2" x="216" y="131">“hello”, then zeros</text>
+<path class="ln" d="M390 58C422 58 422 92 394 92" marker-end="url(#ah-abi)"/>
+</svg><figcaption>For <code>setGreeting("hello")</code> the argument word holds only the offset 0x20; 0x20 bytes after the first argument word, the length and the text follow.</figcaption></figure>
+<p>Open the <strong>A string</strong> and <strong>An array</strong> presets to see the same layout built for you.</p>
+
+<h2>Four bytes can collide</h2>
+<p>A selector has only 2³² (about 4.3 billion) possible values, so different signatures can share one. <code>many_msg_babbage(bytes1)</code> also hashes to <code>a9059cbb</code>: open the <strong>Same selector</strong> preset.</p>
+<p>Inside one contract the compiler refuses two functions with the same selector. Across contracts it means this: a selector says what a call does only together with the contract it is sent to.</p>
+
+<div class="key">
+  <ul>
+    <li>Calldata = 4-byte selector + arguments in 32-byte words.</li>
+    <li>Selector = first 4 bytes of keccak256 of the signature, such as <code>transfer(address,uint256)</code> → <code>a9059cbb</code>.</li>
+    <li>Numbers and addresses sit in place, padded on the left.</li>
+    <li>Strings, bytes and arrays leave an offset that points to their length and data.</li>
+    <li>A selector is not unique: only 4 bytes.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"How many bytes of calldata does a call to <code>transfer(address,uint256)</code> have?","input":["68","68 bytes"],"hint":"Selector plus two words.","why":"4 bytes of selector plus two 32-byte words: 4 + 32 + 32 = 68."},
+  {"q":"A USDT call ends with the amount word <code>00…000f4240</code>. 0xf4240 is 1,000,000 and USDT has 6 decimals. How many USDT is that?","input":["1","1 usdt","1.0","one"],"why":"The word counts the smallest units. 1,000,000 units ÷ 10⁶ = 1 USDT."},
+  {"q":"A contract has <code>function transfer(address to, uint256 amount)</code>. Which text is hashed for its selector?","a":["transfer(address,uint256)","transfer(address to, uint256 amount)","function transfer(address,uint256)","transfer(to,amount)"],"why":"Only the name and the types, without spaces, argument names or the word function. Any other text gives a different hash and so a different selector."},
+  {"q":"How does a 20-byte address appear as an argument in calldata?","a":["12 zero bytes, then the 20 address bytes","The 20 address bytes, then 12 zero bytes","Exactly 20 bytes, with no padding","Its Keccak-256 hash, 32 bytes"],"why":"Every simple argument fills one 32-byte word, and addresses and numbers are padded on the left. Padding on the right is for the bytes of strings."},
+  {"q":"<code>setGreeting(string)</code> is called with \"hello\". What does the first word after the selector hold?","a":["0x20, an offset to the string’s data","5, the length of the string","The bytes of hello, padded with zeros","The Keccak-256 hash of hello"],"why":"A string does not fit a fixed place, so its word holds an offset. The length (5) is the next word, at that offset, and the bytes come after it."},
+  {"q":"How many 32-byte words follow the selector in <code>setGreeting(\"hello\")</code>?","input":["3","three","3 words"],"why":"One word for the offset, one for the length, one for the five bytes padded to 32. The whole call is 4 + 96 = 100 bytes."},
+  {"q":"In the widget you change the signature from <code>transfer(address,uint256)</code> to <code>transfer(address,uint128)</code> and keep the values. What changes in the calldata?","a":["Only the selector: its hashed text differs","Only the last word: it shrinks to 16 bytes","Nothing: both types are numbers","The amount moves to the right end of its word"],"why":"A uint128 still fills a whole 32-byte word, padded on the left, so the words are identical. The signature text changed, so its hash and the selector changed."},
+  {"q":"A wallet sees calldata that starts with <code>a9059cbb</code>, sent to a contract it does not know. Can it be sure this is a token transfer?","a":["No: other signatures share these 4 bytes","Yes: selectors are unique across Ethereum","Yes: a9059cbb is reserved for tokens","No: developers pick selectors at random"],"why":"A selector is only 4 bytes of a hash, so collisions exist: many_msg_babbage(bytes1) also gives a9059cbb. Nothing reserves a selector; what a call does depends on the contract’s code."},
+  {"q":"The real USDT transfer has 0 in the transaction’s value field. Where is the amount of 39.6 USDT?","a":["In the calldata, as an argument word","In the value field, counted in USDT","In the signature, as part of r and s","In the to field, after the address"],"why":"The value field only carries ether. A token is a contract, and the amount is an argument of its transfer function, so it travels in the calldata."}
+]</script></div>

@@ -1,0 +1,85 @@
+<p class="tldr">Pending transactions are public, and whoever builds the block decides their order; that power to order is worth money, called MEV.</p>
+
+<h2>The waiting room is public</h2>
+<p>A signed transaction is first passed from node to node. Each node keeps the valid ones it has heard of in its <g-t>mempool</g-t> until a block includes them.</p>
+<p>Anyone running a node can read the mempool. So before your swap happens, strangers can see what you are about to do.</p>
+
+<h2>Order is a choice</h2>
+<p>No rule says which pending transactions go into a block, or in what order. Whoever builds the block chooses. The plain choice is the highest <g-t>tip</g-t> first.</p>
+<p>But some orders earn the builder more than tips. That extra is <g-t>MEV</g-t>, maximal extractable value. Three common sources:</p>
+<ul>
+  <li><strong><g-t>Arbitrage</g-t>.</strong> A token is cheaper on one exchange than on another. The first transaction to buy low and sell high takes the difference.</li>
+  <li><strong><g-t k="liquidation">Liquidations</g-t>.</strong> A loan falls below its required collateral. The first transaction to close it earns a bonus.</li>
+  <li><strong><g-t k="sandwich">Sandwich</g-t>.</strong> A <g-t>searcher</g-t> sees your pending swap, buys just before it and sells just after it.</li>
+</ul>
+
+<h2>A sandwich, step by step</h2>
+<p>A swap on a <a data-l="amm">constant-product exchange</a> moves the price: the more you buy, the more each unit costs. A sandwich uses that against you.</p>
+<ol class="steps">
+  <li>The searcher buys first. The price goes up.</li>
+  <li>Your swap runs at the worse price, and pushes it up further.</li>
+  <li>The searcher sells into that higher price. The gain comes out of your swap.</li>
+</ol>
+
+<div data-widget="mev-sim"></div>
+
+<div class="tip"><p>Fill both empty slots: with a 20,000 USD buy you earn 671.31 USD and the user gets 0.3809 ETH less. Then set the user’s tolerance to 1%.</p></div>
+
+<p>Your swap carries a <g-t>slippage</g-t> tolerance: the smallest amount you accept. If the pool would pay less, the swap <g-t k="revert">reverts</g-t>. A tight tolerance leaves the searcher little room, and a sandwich that pushes too far fails and loses its fees.</p>
+
+<h2>Who builds blocks today</h2>
+<p>Finding the most profitable order is hard work, so most <g-t k="proposer">proposers</g-t> do not do it themselves. They sell the job.</p>
+
+<figure class="fig"><svg viewBox="0 0 460 168" role="img" aria-label="Users send transactions to the public mempool. Searchers read it and send bundles to builders. Builders assemble whole blocks and bid through a relay. The proposer signs the header of the highest bid without seeing the transactions.">
+<defs><marker id="ah-mev" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="bx" x="6" y="12" width="84" height="36" rx="3"/><text x="48" y="35" text-anchor="middle">Users</text>
+<rect class="bx2" x="126" y="12" width="96" height="36" rx="3"/><text x="174" y="35" text-anchor="middle">Mempool</text>
+<rect class="bx" x="258" y="12" width="96" height="36" rx="3"/><text x="306" y="35" text-anchor="middle">Searchers</text>
+<path class="ln" d="M90 30H123" marker-end="url(#ah-mev)"/>
+<path class="ln" d="M222 30H255" marker-end="url(#ah-mev)"/>
+<path class="ln" d="M306 48V88" marker-end="url(#ah-mev)"/><text class="sm t2" x="314" y="72">bundles</text>
+<path class="ln" d="M174 48C174 80 220 108 255 108" marker-end="url(#ah-mev)"/>
+<rect class="acs ac" x="258" y="90" width="96" height="36" rx="3"/><text class="b" x="306" y="113" text-anchor="middle">Builders</text>
+<rect class="bx" x="126" y="124" width="96" height="36" rx="3"/><text x="174" y="147" text-anchor="middle">Relay</text>
+<rect class="bx" x="6" y="124" width="84" height="36" rx="3"/><text x="48" y="147" text-anchor="middle">Proposer</text>
+<path class="ln" d="M258 120C244 132 236 142 225 142" marker-end="url(#ah-mev)"/><text class="sm t2" x="262" y="150">block + bid</text>
+<path class="ln" d="M126 142H93" marker-end="url(#ah-mev)"/>
+<text class="sm t2" x="6" y="112">header only</text>
+</svg><figcaption>The proposer picks the highest bid and signs the block’s header before it is shown the transactions inside.</figcaption></figure>
+
+<ol class="steps">
+  <li><strong>Searchers</strong> watch the mempool and send builders small ordered groups of transactions.</li>
+  <li><strong><g-t k="builder">Builders</g-t></strong> assemble whole blocks and bid for the slot.</li>
+  <li>A <strong><g-t>relay</g-t></strong> passes the proposer only the header and the bid of each block.</li>
+  <li>The <strong>proposer</strong> signs the header with the highest bid. Only then is the block’s content released.</li>
+</ol>
+<p>This market is called <g-t>MEV-Boost</g-t>. It runs beside the protocol, not inside it: a proposer can always build its own block instead.</p>
+
+<h2>Protecting a swap, and why it matters</h2>
+<ul>
+  <li>Set a tight slippage tolerance.</li>
+  <li>Send the transaction through a private route that hands it to builders directly, so it never shows in the public mempool.</li>
+</ul>
+<p>MEV also shapes the network. A few builders make most blocks, and whoever builds can leave transactions out. That is pressure toward centralization and censorship, which the protocol has to keep answering.</p>
+
+<div class="key">
+  <ul>
+    <li>The mempool is public: pending transactions can be read before they are included.</li>
+    <li>The block’s builder picks the order; profit from ordering is MEV.</li>
+    <li>A sandwich buys before your swap and sells after it. Tight slippage and private routes limit it.</li>
+    <li>Builders bid for slots; the proposer signs the best-paying header without seeing the content.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"In the simulator the user’s tolerance is 3%. Press <strong>Largest that still fits</strong>. How many USD is your buy?","input":["31000","31000 usd","31000usd","31k"],"why":"31,000 USD is the largest buy that leaves the user just above the minimum. One step more and the user’s swap reverts."},
+  {"q":"Set the user’s tolerance to 1% and press <strong>Largest that still fits</strong>. How many USD is your buy now?","input":["10000","10000 usd","10000usd","10k"],"why":"A tighter tolerance leaves less room to move the price: 10,000 USD instead of 31,000, and a much smaller profit."},
+  {"q":"You buy with 20,000 USD, and the user’s tolerance is 1%. What happens in the block?","a":["The user’s swap reverts and you lose money","The user’s swap goes through at a worse price","Your buy reverts and the user is unaffected","Both swaps go through and you profit less"],"why":"Your buy pushes the price past the user’s minimum, so the swap reverts. You then sell straight back and lose the pool fee on both trades."},
+  {"q":"Where does a sandwich’s profit come from?","a":["From the worse price the user’s swap gets","From the tips of the other transactions","From new ether issued by the protocol","From the pool’s liquidity providers alone"],"why":"The searcher buys before the user and sells after, at the price the user’s own swap pushed up. The user receives less than quoted, and that gap is the profit."},
+  {"q":"Why can a searcher react to your swap before it is in a block?","a":["Pending transactions are visible in the mempool","Searchers hold a copy of your private key","Swaps are announced one block in advance","Exchanges sell their order flow to searchers"],"why":"Every node relays pending transactions, so anyone can read them. No key is needed: the searcher sends its own transactions around yours."},
+  {"q":"Which rule fixes the order of transactions inside a block?","a":["None: the builder chooses","Highest tip first, by protocol","Lowest nonce first across accounts","Time of arrival at the proposer"],"why":"The protocol only requires that each account’s nonces are in order. Highest tip first is the usual habit, not a rule, which is why ordering can be sold."},
+  {"q":"With MEV-Boost, what does the proposer see before it signs?","a":["The header and the bid","Every transaction in the block","Only the builder’s name","The searchers’ bundles"],"why":"The relay shows only the header and the payment. The content is released after the proposer has committed, so it cannot copy the builder’s work."},
+  {"q":"A proposer does not want to use MEV-Boost. What can it do?","a":["Build its own block from the mempool","Nothing: the protocol requires a builder","Skip its slot and keep the reward","Ask the relay to reorder the block"],"why":"MEV-Boost is a market beside the protocol, not part of it. Any proposer may build locally; it usually just earns less."},
+  {"q":"How does a private transaction route protect a swap from a sandwich?","a":["The swap never appears in the public mempool","The swap is encrypted inside the block","The swap pays no pool fee","The swap skips the slippage check"],"why":"Searchers can only wrap what they can see. Sent directly to builders, the swap first becomes public when it is already in a block."},
+  {"q":"Why is it a concern that a few builders make most blocks?","a":["They can choose to leave transactions out","They can change the amounts in transactions","They can spend ether from any account","They can raise the block gas limit at will"],"why":"A builder cannot alter a signed transaction or break protocol limits, but it decides what goes in. Few builders means few parties who could censor."}
+]</script></div>

@@ -1,0 +1,72 @@
+<p class="tldr">A contract can call another contract inside the same transaction, and the kind of call decides whose storage is used and who the callee sees as the caller.</p>
+
+<h2>One transaction, many calls</h2>
+<p>A <g-t>transaction</g-t> starts one call: a user calls contract A. A’s code can then call contract B, B can call C, and so on. Each of these is a <g-t>message call</g-t>.</p>
+<p>Every call gets a fresh stack and memory, runs to its end, and hands two things back to its caller: a 1 or a 0 (success or failure) and some return data. All of it happens inside the one transaction.</p>
+
+<h2>Three kinds of call</h2>
+<p>Inside any code, <g-t>msg.sender</g-t> is the address that made the current call. Say a user calls A, and A calls B:</p>
+<table>
+  <thead><tr><th>Opcode</th><th>Code that runs</th><th>Storage it works on</th><th>msg.sender it sees</th></tr></thead>
+  <tbody>
+    <tr><td>CALL</td><td>B’s</td><td>B’s</td><td>A</td></tr>
+    <tr><td><g-t k="staticcall">STATICCALL</g-t></td><td>B’s</td><td>B’s, read-only</td><td>A</td></tr>
+    <tr><td><g-t k="delegatecall">DELEGATECALL</g-t></td><td>B’s</td><td>A’s</td><td>the user</td></tr>
+  </tbody>
+</table>
+<p>DELEGATECALL borrows code: B’s instructions run as if they were part of A, on A’s storage, with the original sender and value. Libraries and upgradeable contracts are built on it (<a data-l="proxies"></a>). The borrowed code has full control over A’s storage, so A must trust it completely.</p>
+<figure class="fig"><svg viewBox="0 0 460 214" role="img" aria-label="With CALL, contract B’s code runs on B’s storage. With DELEGATECALL, contract B’s code runs on contract A’s storage, and B’s own storage is not used">
+<defs><marker id="ah-call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="b" x="10" y="16">CALL</text>
+<rect class="bx" x="10" y="26" width="60" height="36" rx="3"/><text x="40" y="49" text-anchor="middle">user</text>
+<rect class="bx" x="104" y="26" width="72" height="36" rx="2"/><text x="140" y="49" text-anchor="middle">A code</text>
+<rect class="bx" x="176" y="26" width="92" height="36" rx="2"/><text x="222" y="49" text-anchor="middle">A storage</text>
+<rect class="bx acs" x="302" y="26" width="64" height="36" rx="2"/><text x="334" y="49" text-anchor="middle">B code</text>
+<rect class="bx acs" x="366" y="26" width="86" height="36" rx="2"/><text x="409" y="49" text-anchor="middle">B storage</text>
+<path class="ln" d="M70 44H101" marker-end="url(#ah-call)"/><path class="ln" d="M268 44H299" marker-end="url(#ah-call)"/>
+<text class="b" x="10" y="100">DELEGATECALL</text>
+<rect class="bx" x="10" y="110" width="60" height="36" rx="3"/><text x="40" y="133" text-anchor="middle">user</text>
+<rect class="bx" x="104" y="110" width="72" height="36" rx="2"/><text x="140" y="133" text-anchor="middle">A code</text>
+<rect class="bx acs" x="176" y="110" width="92" height="36" rx="2"/><text x="222" y="133" text-anchor="middle">A storage</text>
+<rect class="bx acs" x="302" y="110" width="64" height="36" rx="2"/><text x="334" y="133" text-anchor="middle">B code</text>
+<rect class="bx" x="366" y="110" width="86" height="36" rx="2"/><text class="mut" x="409" y="133" text-anchor="middle">B storage</text>
+<path class="ln" d="M70 128H101" marker-end="url(#ah-call)"/><path class="ln" d="M268 128H299" marker-end="url(#ah-call)"/>
+<path class="ln dash" d="M334 148C334 176 222 176 222 150" marker-end="url(#ah-call)"/>
+<rect class="bx acs" x="10" y="194" width="14" height="14" rx="2"/><text class="t2" x="32" y="206">what the inner call runs and writes</text>
+</svg><figcaption>CALL runs B’s code on B’s storage; DELEGATECALL runs the same code on A’s storage and leaves B’s untouched.</figcaption></figure>
+
+<div data-widget="call-sim"></div>
+
+<p>Switch between the three kinds and compare who msg.sender was and which storage filled up. Then choose <strong>B reverts</strong>.</p>
+
+<h2>When the callee fails</h2>
+<p>If B executes <g-t k="revert">REVERT</g-t>, only the changes made inside that call are undone. A receives 0 and decides what to do: carry on, or revert as well. An ordinary <g-t>Solidity</g-t> function call chooses to revert as well; a low-level call hands the 0 to the programmer.</p>
+<p>In a STATICCALL every write is forbidden: storing a value, emitting a log or sending ether fails the call on the spot.</p>
+
+<h2>Limits</h2>
+<ul>
+  <li><strong>Gas:</strong> a call can pass on at most 63/64 of the gas that is left. The caller keeps 1/64, enough to finish even if the callee burns everything. In the simulator A has 175,279 gas left at its CALL and passes 172,541.</li>
+  <li><strong>Depth:</strong> calls can nest at most 1,024 deep.</li>
+</ul>
+
+<div class="key">
+  <ul>
+    <li>CALL: the callee’s code on the callee’s storage; msg.sender is the calling contract.</li>
+    <li>STATICCALL: the same, but any write makes the call fail.</li>
+    <li>DELEGATECALL: the callee’s code on the caller’s storage, with the original msg.sender.</li>
+    <li>A failed call undoes only its own changes; the caller gets 0 and decides.</li>
+    <li>At most 63/64 of the remaining gas goes into a call; depth limit 1,024.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"A user calls contract A, and A uses CALL on contract B. Who is msg.sender inside B’s code?","a":["Contract A","The user","Contract B itself","The block’s proposer"],"why":"msg.sender is whoever made the current call, and that is A. The user would be msg.sender only inside A, or inside B after a DELEGATECALL."},
+  {"q":"A user calls A, and A uses DELEGATECALL on B. B’s code writes to slot 0. Whose slot 0 changes?","a":["A’s","B’s","Both A’s and B’s","Neither: DELEGATECALL is read-only"],"why":"DELEGATECALL borrows B’s code and runs it on the caller’s storage. B’s own storage is never touched. Read-only is STATICCALL."},
+  {"q":"A user calls A, and A uses DELEGATECALL on B. Who is msg.sender inside B’s code?","a":["The user","Contract A","Contract B","Nobody: it is zero"],"why":"DELEGATECALL keeps the original sender and value, so the borrowed code sees what A’s own code sees: the user."},
+  {"q":"A writes its slot 2, then calls B. B writes two slots and reverts. A carries on and ends normally. What is stored afterwards?","a":["A’s write only","Nothing at all","A’s write and both of B’s","B’s two writes only"],"why":"A revert undoes only the changes of the call that reverted. A got 0 back, kept running and ended normally, so its own write stays."},
+  {"q":"A uses STATICCALL on B, and B’s code tries to write a storage slot. What happens?","a":["The call fails and A gets 0","The write goes to A’s storage instead","The write is skipped and the call succeeds","The whole transaction becomes invalid"],"why":"Any write inside a static call is an immediate failure of that call. A still gets its 0 and continues; the transaction itself is fine."},
+  {"q":"A contract has 64,000 gas left when it makes a call. What is the most gas it can pass on?","input":["63000","63000 gas"],"hint":"63/64 of what is left.","why":"The caller keeps 1/64: 64,000 ÷ 64 = 1,000. So at most 63,000 gas goes into the call."},
+  {"q":"In the simulator, choose DELEGATECALL with <strong>B returns</strong>. How many storage slots of contract A hold a value afterwards?","input":["4","four","4 slots"],"why":"Slots 0 and 1 are written by B’s borrowed code, slot 2 by A before the call and slot 3 by A after it (the result 1). B’s storage stays empty."},
+  {"q":"A proxy contract keeps all user balances in its own storage but wants the logic to come from another contract. Which call does it use?","a":["DELEGATECALL","CALL","STATICCALL","A new transaction"],"why":"Only DELEGATECALL runs the other contract’s code on the proxy’s storage. CALL would change the balances stored in the logic contract instead."},
+  {"q":"A passes as much gas as it can to B, and B burns every unit of it. Can A still run a few cheap steps?","a":["Yes: A kept 1/64 of its gas","No: the transaction is out of gas","Yes: B’s gas is refunded on failure","No: A’s changes are already undone"],"why":"At most 63/64 of the remaining gas can go into a call, so 1/64 stays with the caller. The simulator’s STATICCALL shows it: B burns its gas and A still finishes."}
+]</script></div>

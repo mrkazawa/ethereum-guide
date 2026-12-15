@@ -1,0 +1,66 @@
+<p class="tldr">Being offline costs about what you would have earned; signing two contradictory messages is slashed, and the price climbs with how many validators did it together.</p>
+
+<h2>Small penalties for missed duties</h2>
+<p>The base reward of an epoch is split over the duties by fixed weights out of 64. With 40 million ETH staked, a 32 ETH validator’s base reward is 10,240 gwei:</p>
+<table>
+  <thead><tr><th>Duty</th><th>Weight</th><th>Done in time</th><th>Missed</th></tr></thead>
+  <tbody>
+    <tr><td>Source vote</td><td>14</td><td>+2,240 gwei</td><td>−2,240 gwei</td></tr>
+    <tr><td>Target vote</td><td>26</td><td>+4,160 gwei</td><td>−4,160 gwei</td></tr>
+    <tr><td>Head vote</td><td>14</td><td>+2,240 gwei</td><td>0</td></tr>
+    <tr><td>Sync committee</td><td>2</td><td colspan="2">only for its 512 members</td></tr>
+    <tr><td>Proposing a block</td><td>8</td><td colspan="2">only for the slot’s proposer</td></tr>
+  </tbody>
+</table>
+<p>A missed attestation costs 6,400 gwei instead of earning 8,640. A day offline costs roughly a day of rewards. It is a penalty, not <g-t>slashing</g-t>.</p>
+
+<h2>What gets slashed</h2>
+<p>Three acts are slashed. Each one is two signatures by the same validator that contradict each other, so the signatures alone prove it:</p>
+<ul>
+  <li><strong>Double proposal:</strong> two different blocks for the same slot.</li>
+  <li><strong>Double vote:</strong> two different attestations with the same target epoch.</li>
+  <li><strong><g-t>Surround vote</g-t>:</strong> one attestation’s source → target span lies inside another’s, such as 3 → 5 inside 2 → 6.</li>
+</ul>
+<p>Anyone who sees both signatures can hand them to a proposer, who puts the proof in a block and earns a reward. The usual accident is one signing key running on two machines at once.</p>
+
+<div data-widget="slashing-lab"></div>
+
+<div class="tip"><p>Start from <strong>Honest</strong> and change vote B’s source to 2 and target to 6. Then, in the lower part, press <strong>Alone</strong>, <strong>1%</strong> and <strong>One third</strong>.</p></div>
+
+<h2>The price</h2>
+<figure class="fig"><svg viewBox="0 0 480 112" role="img" aria-label="Timeline of a slashing. Day 0: slashed, loses 1/4,096 of its effective balance and is forced to exit. About day 18: the correlation penalty, up to 100% of the balance. About day 36: the rest is paid out">
+<path class="ln" d="M30 70H450"/>
+<circle class="bad" cx="30" cy="70" r="5"/><circle class="bad" cx="240" cy="70" r="5"/><circle class="good" cx="450" cy="70" r="5"/>
+<text class="b" x="30" y="24">slashed</text><text class="b" x="240" y="24" text-anchor="middle">correlation penalty</text><text class="b" x="450" y="24" text-anchor="end">withdrawable</text>
+<text class="t2" x="30" y="46">−1/4,096, forced exit</text><text class="t2" x="240" y="46" text-anchor="middle">up to −100%</text><text class="t2" x="450" y="46" text-anchor="end">the rest is paid out</text>
+<text class="t2 mono" x="30" y="98">day 0</text><text class="t2 mono" x="240" y="98" text-anchor="middle">about day 18</text><text class="t2 mono" x="450" y="98" text-anchor="end">about day 36</text>
+</svg><figcaption>The first cut is small; the one that hurts comes 18 days later, when the protocol knows who else was slashed.</figcaption></figure>
+<ol class="steps">
+  <li><strong>At once:</strong> 1/4,096 of the effective balance, 0.0078 ETH for 32 ETH. The validator is forced to exit.</li>
+  <li><strong>About 18 days later:</strong> the <g-t>correlation penalty</g-t>. Add up all stake slashed in the 18 days before and after, triple its share of the total stake, and take that fraction of the effective balance (at most all of it).</li>
+  <li><strong>About 36 days after the slashing:</strong> what is left can be withdrawn.</li>
+</ol>
+<p>One validator slashed alone loses under 0.01 ETH to these two penalties. If 1% of the stake is slashed together, each loses 3%: 0.96 ETH of 32. If a third is slashed together, each loses everything. An accident is cheap; a coordinated attack costs the attackers their whole stake.</p>
+
+<div class="key">
+  <ul>
+    <li>Missing a duty costs about what it would have paid. No slashing.</li>
+    <li>Slashable: two blocks for one slot, a double vote, a surround vote.</li>
+    <li>A slashed validator loses 1/4,096 at once and must exit.</li>
+    <li>The correlation penalty is 3 × the share of stake slashed in the same 36 days.</li>
+    <li>A third of the stake slashed together loses everything.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"10% of all stake is slashed within the same few days. What percent of its effective balance does each of those validators lose as the correlation penalty?","input":["30","30%","30 percent"],"hint":"Triple the share.","why":"The penalty is 3 × the slashed share of the total stake: 3 × 10% = 30%, which is 9.6 ETH of a 32 ETH validator."},
+  {"q":"A validator with an effective balance of 2,048 ETH is slashed. How many ETH does it lose at once, before any correlation penalty?","input":["0.5","0.5 eth",".5","0.50","1/2"],"hint":"effective balance ÷ 4,096","why":"2,048 ÷ 4,096 = 0.5 ETH. The immediate penalty is the same small fraction for every validator; the correlation penalty is what scales."},
+  {"q":"In the lab, vote A is 3 → 4 and vote B is 4 → 5, for different blocks. What is the verdict?","a":["Not slashable","Slashable: double vote","Slashable: surround vote","Slashable: two blocks for one slot"],"why":"This is what an honest validator signs every epoch: the old target becomes the new source. The targets differ and neither span lies inside the other."},
+  {"q":"In the lab, vote A is 2 → 6 and vote B is 3 → 5. What is the verdict?","a":["Slashable: surround vote","Slashable: double vote","Not slashable: the targets differ","Not slashable: the sources differ"],"why":"B’s span 3 → 5 lies strictly inside A’s span 2 → 6. Different targets only rule out a double vote, not a surround vote."},
+  {"q":"In the lab, vote A is 3 → 5 and vote B is 4 → 5, with the box for different blocks unticked. What is the verdict?","a":["Slashable: double vote","Slashable: surround vote","Not slashable: both vote for the same block","Not slashable: the spans only overlap"],"why":"Two votes with the same target epoch are a double vote whenever they differ in any way, and these have different sources. The same block does not save them."},
+  {"q":"In the lab, vote A is 2 → 5 and vote B is 3 → 6. What is the verdict?","a":["Not slashable","Slashable: surround vote","Slashable: double vote","Slashable: the spans overlap"],"why":"The spans overlap, but neither lies inside the other: B starts later and also ends later. A surround needs a later source and an earlier target."},
+  {"q":"A validator’s machine loses power for a day. What does it cost?","a":["About a day of rewards, as penalties","1/4,096 of its balance, and it must exit","Nothing: offline validators just earn nothing","Its whole balance, after 18 days"],"why":"Missed source and target votes are penalized by their weight, roughly what the validator would have earned. Slashing is only for contradictory signatures, never for being offline."},
+  {"q":"If 1% of all stake is slashed together, how many ETH does a 32 ETH validator lose as the correlation penalty?","input":["0.96","0.96 eth",".96"],"hint":"3 × 1% of 32 ETH","why":"3 × 1% = 3% of the effective balance, and 3% of 32 ETH is 0.96 ETH. Alone, the same validator would lose under 0.01 ETH."},
+  {"q":"Why does the correlation penalty grow with the amount of stake slashed in the same period?","a":["An accident hits few validators; an attack needs many","Large validators can afford to pay more","To refund the validators that stayed honest","Because block space for slashing proofs is scarce"],"why":"A bug or a duplicated key slashes a handful of validators, so they lose little. Attacking finality takes at least a third of the stake acting together, and at that size the penalty is everything."},
+  {"q":"A validator is slashed today. What happens to it next?","a":["It must exit and can withdraw what is left after about 36 days","It keeps validating with a smaller balance","It is paused for 18 days, then resumes","Its whole balance is burned immediately"],"why":"Slashing always forces an exit. The balance stays locked for about 36 days so the correlation penalty, applied around day 18, can still be taken from it."}
+]</script></div>

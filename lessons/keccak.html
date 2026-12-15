@@ -1,0 +1,90 @@
+<p class="tldr">Keccak-256 turns any data into a 32-byte fingerprint that changes completely when one bit of the input changes, and Ethereum uses it for addresses, transaction ids, block hashes and more.</p>
+
+<h2>A digital fingerprint</h2>
+<p>A <g-t>hash function</g-t> takes any input (a word, a transaction, a whole block) and outputs a fixed number of bytes. Ethereum’s is <g-t>Keccak-256</g-t>: 32 bytes out, always.</p>
+
+<div data-widget="hash-playground"></div>
+
+<p>Type one letter at a time and watch the hash. Then delete everything: even empty input has a hash, <code>0xc5d246…5d85a470</code>. You will meet that value again inside accounts.</p>
+
+<h2>The four properties</h2>
+<ol class="steps">
+  <li><strong>Deterministic.</strong> The same input always gives the same hash, on every computer.</li>
+  <li><strong>Fixed size.</strong> 3 bytes or 3 gigabytes in, 32 bytes out.</li>
+  <li><strong>One-way.</strong> From the hash you can’t work out the input. The only way is to guess inputs.</li>
+  <li><strong>Collision-resistant.</strong> Nobody can find two different inputs with the same hash.</li>
+</ol>
+
+<h2>The avalanche effect</h2>
+<p>Change one character and about <strong>half of the output bits flip</strong>. This is the <g-t k="avalanche">avalanche effect</g-t>. Similar inputs give hashes that look unrelated, so a hash leaks nothing about its input.</p>
+
+<div data-widget="hash-playground" data-opts='{"mode":"avalanche","a":"Ethereum","b":"ethereum"}'></div>
+
+<p>Highlighted squares are bits that differ. Change any single letter and the count stays near 128 out of 256.</p>
+
+<h2>Keccak-256 is not SHA3-256</h2>
+<p>Before hashing, Keccak adds one marker byte after the message: <code>0x01</code>. The official standard built on Keccak, <g-t>SHA3-256</g-t>, adds <code>0x06</code> instead. Everything else is identical. Ethereum uses the original.</p>
+
+<figure class="fig"><svg viewBox="0 0 460 150" role="img" aria-label="The input abc followed by byte 01 gives the Keccak-256 hash starting 4e03657a; the same input followed by byte 06 gives the SHA3-256 hash starting 3a985da7">
+<defs><marker id="ah-kec" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<text x="48" y="20" text-anchor="middle" class="mut sm">input</text>
+<text x="148" y="20" text-anchor="middle" class="mut sm">marker byte</text>
+<text x="376" y="20" text-anchor="middle" class="mut sm">hash</text>
+<rect x="10" y="30" width="76" height="36" rx="3" class="bx"/>
+<text x="48" y="53" text-anchor="middle" class="mono">abc</text>
+<rect x="124" y="30" width="48" height="36" rx="3" class="bx acs"/>
+<text x="148" y="53" text-anchor="middle" class="mono b">01</text>
+<rect x="302" y="30" width="148" height="36" rx="3" class="bx"/>
+<text x="376" y="53" text-anchor="middle" class="mono sm">4e03657a…a12d6c45</text>
+<path d="M86 48H121" class="ln" marker-end="url(#ah-kec)"/>
+<path d="M172 48H299" class="ln" marker-end="url(#ah-kec)"/>
+<text x="236" y="40" text-anchor="middle" class="t2 sm">Keccak-256</text>
+<rect x="10" y="96" width="76" height="36" rx="3" class="bx"/>
+<text x="48" y="119" text-anchor="middle" class="mono">abc</text>
+<rect x="124" y="96" width="48" height="36" rx="3" class="bx bads"/>
+<text x="148" y="119" text-anchor="middle" class="mono b">06</text>
+<rect x="302" y="96" width="148" height="36" rx="3" class="bx"/>
+<text x="376" y="119" text-anchor="middle" class="mono sm">3a985da7…11431532</text>
+<path d="M86 114H121" class="ln" marker-end="url(#ah-kec)"/>
+<path d="M172 114H299" class="ln" marker-end="url(#ah-kec)"/>
+<text x="236" y="106" text-anchor="middle" class="t2 sm">SHA3-256</text>
+</svg><figcaption>One different byte goes in, so by the avalanche effect a completely different hash comes out.</figcaption></figure>
+
+<p>This is a classic bug: a library function named <code>sha3_256</code> usually means the standard, and gives wrong addresses and hashes on Ethereum. Switch the algorithm buttons in the first widget to compare the two.</p>
+
+<h2>Where Ethereum uses it</h2>
+<table>
+  <thead><tr><th>What</th><th>Keccak-256 of</th></tr></thead>
+  <tbody>
+    <tr><td>Address</td><td>The <g-t>public key</g-t>; keep the last 20 bytes</td></tr>
+    <tr><td>Transaction hash</td><td>The signed transaction’s bytes</td></tr>
+    <tr><td><g-t>Block hash</g-t></td><td>The block header</td></tr>
+    <tr><td>Function <g-t>selector</g-t></td><td>The function’s name and types; keep the first 4 bytes</td></tr>
+    <tr><td>Storage <g-t>slot</g-t> of a mapping entry</td><td>The key and the mapping’s slot number</td></tr>
+    <tr><td><g-t>Trie</g-t> node</td><td>The node’s bytes; the top hash is the <g-t>state root</g-t></td></tr>
+  </tbody>
+</table>
+<p>How the hash works inside is the next lesson, <a data-l="keccak-inside"></a>.</p>
+
+<div class="key">
+  <ul>
+    <li>A hash is a fixed-size fingerprint of any data. Keccak-256 gives 32 bytes.</li>
+    <li>Deterministic, one-way, collision-resistant.</li>
+    <li>One tiny change flips about half of the output bits.</li>
+    <li>Keccak-256 and SHA3-256 differ in one padding byte, so their hashes never match.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"How many hex characters does the playground show for a Keccak-256 hash?","input":["64"],"hint":"32 bytes, two hex characters each.","why":"32 bytes × 2 = 64 hex characters. Answering 256 counts bits, and 32 counts bytes."},
+  {"q":"The playground starts with the text <code>Hello, Ethereum!</code>. How many input bytes does it report?","input":["16"],"hint":"Count every character, including the comma, the space and the exclamation mark.","why":"16 plain characters are 16 bytes in UTF-8. The output is still 32 bytes: the hash size does not depend on the input size."},
+  {"q":"Which marker byte does Keccak-256 add right after the message? Answer in hex.","input":["01","1"],"hint":"SHA3-256 uses 06.","why":"Keccak-256 adds 0x01; the SHA3-256 standard adds 0x06. That single byte is the whole difference between the two."},
+  {"q":"You hash the 16-byte text <code>Hello, Ethereum!</code>, then a 3 MB e-book. How do the two outputs compare in size?","a":["Both are 32 bytes","The e-book’s hash is much longer","The e-book’s hash is 3 MB too","Both are 16 bytes"],"why":"Keccak-256 always outputs 32 bytes, whatever the input size. A hash is a fixed-size fingerprint, not a compressed copy."},
+  {"q":"<code>Ethereum</code> and <code>ethereum</code> differ in one input bit, yet the avalanche widget shows 126/256 bits different. What does this mean?","a":["Normal avalanche: about half the bits flip","The two inputs are 49% similar","Keccak treats capital letters as special","Only the first byte of the hash changed"],"why":"Any change, even one bit, flips roughly half of the output bits; 126 is close to 128. The count says nothing about how similar the inputs are."},
+  {"q":"A script derives an Ethereum address with a library’s <code>sha3_256</code> function and gets an address nobody recognizes. What went wrong?","a":["SHA3-256 pads with 0x06, not 0x01, so every hash differs","SHA3-256 outputs 64 bytes, twice as many as Keccak","SHA3-256 hashes the bytes in the reverse order","Nothing: the address is right but shown in lower case"],"why":"The standard SHA3-256 differs from Ethereum’s Keccak-256 in one padding byte, and the avalanche effect turns that into a completely different hash. Both output 32 bytes."},
+  {"q":"In the playground you type <code>00</code> in Text mode, then switch to Hex mode. Why does the hash change?","a":["Text hashes 2 bytes (30 30), Hex hashes 1 byte (00)","Hex mode switches to a different algorithm","Text mode adds an invisible newline","It doesn’t: only the display format changes"],"why":"In Text mode each character “0” is the byte 0x30; in Hex mode “00” is the single byte 0x00. Different input bytes give a completely different hash."},
+  {"q":"An attacker has the Keccak-256 hash of a secret word. How can they find the word?","a":["Hash guesses until one matches","Run Keccak-256 backwards on it","Read the input from matching hex digits","Decrypt the hash with a public key"],"why":"Hashing is one-way: the only method is guessing inputs and hashing each one. A hash is not encryption, so there is nothing to decrypt."},
+  {"q":"Two nodes hash “the same” block header and get different block hashes. What is the most likely cause?","a":["Their headers differ in at least one bit","Keccak-256 adds randomness on each run","The hash depends on the node’s clock","Different CPUs compute Keccak differently"],"why":"Keccak-256 is deterministic: identical bytes give an identical hash on every computer. So the inputs were not identical."},
+  {"q":"A token transfer starts with the 4 bytes <code>a9059cbb</code>, the selector of <code>transfer(address,uint256)</code>. Where do they come from?","a":["The first 4 bytes of the Keccak-256 hash of that text","The last 4 bytes of the token contract’s address","A number the token’s author picked freely","The first 4 letters of “transfer” in hex"],"why":"A selector is the first 4 bytes of the Keccak-256 hash of the function’s name and argument types. The letters “tran” in hex would be 7472616e."},
+  {"q":"You delete all input in the playground. What does Keccak-256 show?","a":["A normal 32-byte hash, <code>c5d246…</code>","An error, since there is nothing to hash","32 zero bytes","An empty output"],"why":"Empty input is a valid input and has a fixed hash, c5d246…5d85a470. A hash function always outputs 32 bytes."}
+]</script></div>

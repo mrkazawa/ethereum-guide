@@ -1,0 +1,92 @@
+<p class="tldr">A transaction is one type byte followed by an RLP list of fields, and both its hash and its sender are computed from those exact bytes.</p>
+
+<h2>One byte, then a list</h2>
+<p>Every <g-t>transaction</g-t> travels the network as a short string of bytes. The first byte is the type. The rest is an <g-t>RLP</g-t> list of fields in a fixed order.</p>
+<p>The one below is real: a payment of the <g-t>stablecoin</g-t> USDT from block 26,620,797, 174 bytes long. Its type is <code>02</code>, the normal type today.</p>
+
+<div data-widget="tx-decoder" data-preset="erc20"></div>
+
+<div class="tip"><p>Press <strong>Read field by field</strong> to go through the bytes in order. Then click a colored field to pin it.</p></div>
+
+<h2>The twelve fields of a type-2 transaction</h2>
+<table>
+  <thead><tr><th>Field</th><th>Here</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><g-t>Chain ID</g-t></td><td>1</td><td>Ethereum <g-t>mainnet</g-t></td></tr>
+    <tr><td><g-t>Nonce</g-t></td><td>0</td><td>The sender’s first transaction</td></tr>
+    <tr><td>Max priority fee</td><td>9 wei</td><td>Tip per gas for the block’s proposer</td></tr>
+    <tr><td>Max fee</td><td>94,042,116 wei</td><td>The most it pays per gas in total</td></tr>
+    <tr><td><g-t>Gas limit</g-t></td><td>46,225</td><td>The most gas it may use</td></tr>
+    <tr><td>To</td><td><code>0xdAC1…1ec7</code></td><td>The USDT contract. Empty would mean: create a contract</td></tr>
+    <tr><td>Value</td><td>0</td><td>Wei of ether sent along</td></tr>
+    <tr><td>Data</td><td>68 bytes</td><td>The call for the contract</td></tr>
+    <tr><td><g-t>Access list</g-t></td><td>empty</td><td>Optional: addresses and slots it will touch</td></tr>
+    <tr><td><g-t>y parity</g-t>, r, s</td><td>1 + 32 + 32 bytes</td><td>The <g-t>signature</g-t></td></tr>
+  </tbody>
+</table>
+<p>The two fees are explained in <a data-l="fee-market"></a>, the gas limit in <a data-l="gas"></a>, the signature in <a data-l="tx-signing"></a>.</p>
+
+<h2>Value 0, yet money moves</h2>
+<p>USDT balances are numbers stored inside the USDT contract, not ether. So the transaction sends 0 ether <em>to the contract</em> and uses the data field to say what the contract should do:</p>
+<table>
+  <thead><tr><th>Bytes of data</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>a9059cbb</code></td><td>Which function: <code>transfer(address,uint256)</code></td></tr>
+    <tr><td>32 bytes ending <code>…01406828</code></td><td>Who receives: <code>0x74AA…6828</code></td></tr>
+    <tr><td>32 bytes ending <code>…025c3f80</code></td><td>How much: 39,600,000 units = 39.6 USDT (6 decimals)</td></tr>
+  </tbody>
+</table>
+<p>How those 68 bytes are built: <a data-l="abi"></a>. How the contract keeps balances: <a data-l="tokens"></a>.</p>
+
+<h2>No “from” field, no “hash” field</h2>
+<p>Two things you would expect are not in the bytes.</p>
+<ol class="steps">
+  <li><strong>The sender.</strong> Every node recovers it from the signature (<g-t>ecrecover</g-t>). Here that gives <code>0xc96C…6841</code>.</li>
+  <li><strong>The <g-t>transaction hash</g-t>.</strong> It is the <g-t>Keccak-256</g-t> of all 174 bytes: <code>0xaa68f11b…cec33589</code>. Explorers use it as the transaction’s id.</li>
+</ol>
+
+<figure class="fig"><svg viewBox="0 0 460 178" role="img" aria-label="The raw transaction is a type byte and an RLP list holding nine fields and a signature. Keccak-256 of all the bytes gives the transaction hash. The signature, checked against the nine fields, gives back the sender.">
+<defs><marker id="ah-txa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="mut sm" x="28" y="14" text-anchor="middle">type</text>
+<text class="mut sm" x="253" y="14" text-anchor="middle">RLP list, 12 items</text>
+<rect class="bx2" x="10" y="22" width="36" height="40" rx="3"/><text class="mono" x="28" y="47" text-anchor="middle">02</text>
+<rect class="bx2" x="56" y="22" width="394" height="40" rx="3"/>
+<rect class="bx" x="62" y="28" width="236" height="28" rx="2"/><text class="sm" x="180" y="47" text-anchor="middle">9 fields: what to do</text>
+<rect class="bx" x="304" y="28" width="140" height="28" rx="2"/><text class="sm" x="374" y="47" text-anchor="middle">y parity, r, s</text>
+<path class="ln" d="M10 70H296"/>
+<path class="ln" d="M120 70V98" marker-end="url(#ah-txa)"/>
+<path class="ln" d="M374 62V98" marker-end="url(#ah-txa)"/>
+<path class="ln dash" d="M296 70C330 70 340 78 346 98" marker-end="url(#ah-txa)"/>
+<rect class="bx2" x="60" y="100" width="120" height="32" rx="3"/><text class="b" x="120" y="121" text-anchor="middle">Keccak-256</text>
+<rect class="bx2" x="314" y="100" width="120" height="32" rx="3"/><text class="b" x="374" y="121" text-anchor="middle">ecrecover</text>
+<path class="ln" d="M120 132V148" marker-end="url(#ah-txa)"/>
+<path class="ln" d="M374 132V148" marker-end="url(#ah-txa)"/>
+<text class="sm" x="120" y="166" text-anchor="middle">hash <tspan class="mono">0xaa68…3589</tspan></text>
+<text class="sm" x="374" y="166" text-anchor="middle">sender <tspan class="mono">0xc96C…6841</tspan></text>
+</svg><figcaption>Hash and sender are not stored: each node works them out from the bytes, so nobody can lie about either.</figcaption></figure>
+
+<p>Change a single byte and both answers change: the hash is different, and the signature points at some other address.</p>
+
+<h2>The first transaction ever</h2>
+<p>Pick <strong>First tx, 2015</strong> in the decoder. It has no type byte: the bytes start right away with the list (<code>f8…</code>). It has one gas price instead of two fees, 9 items instead of 12, and it moved 31,337 wei. This older format is still valid today: <a data-l="tx-types"></a>.</p>
+
+<div class="key">
+  <ul>
+    <li>Raw transaction = type byte + RLP list. Type 2 has 12 items.</li>
+    <li>“To” can be a contract; then the data field carries the call and value is often 0.</li>
+    <li>The sender is not a field. It is recovered from y parity, r and s.</li>
+    <li>The transaction hash is Keccak-256 of the exact signed bytes.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"Open the <strong>USDT transfer</strong> in the decoder. How many bytes long is the whole signed transaction?","input":["174","174 bytes","174b"],"hint":"The decoder shows the size under the bytes.","why":"1 type byte + 2 bytes of list header + 171 bytes of fields = 174. The 68 bytes of data are only one of the fields."},
+  {"q":"The last data word of the USDT transfer is 39,600,000, and USDT has 6 decimals. How many USDT were sent?","input":["39.6","39.60","39.6 usdt","39.6usdt"],"hint":"Move the decimal point 6 places.","why":"39,600,000 ÷ 10⁶ = 39.6 USDT. A contract stores whole numbers of its smallest unit, just as ether is stored in wei."},
+  {"q":"A block explorer shows “From: 0xc96C…6841” for this transaction. Where does that address come from?","a":["It is recovered from y parity, r and s","It is the first field of the RLP list","The node that relayed it adds it","It is looked up from the nonce"],"why":"No field holds the sender. Every node runs ecrecover on the signature and gets the address, which is why nobody can fake a “from”."},
+  {"q":"The USDT transfer moves 39.6 USDT, but its value field is 0. Why?","a":["Value counts only ether; the token amount is in the data","Value is always 0 in a type-2 transaction","The value was burned as part of the fee","Value is filled in later by the USDT contract"],"why":"Value is the ether sent along. USDT balances live in the contract’s storage, so the amount and the recipient travel in the data field."},
+  {"q":"Whose address is in the “to” field of the USDT transfer?","a":["The USDT contract","The person receiving the USDT","The sender, for the change","The block’s proposer"],"why":"The transaction calls the USDT contract. The person who receives the tokens appears inside the data, as the first argument of transfer."},
+  {"q":"In transit, someone changes one byte of the data field and leaves the signature alone. What do nodes compute?","a":["A new hash and a different sender","The same hash and the same sender","A new hash but the same sender","The same hash but a different sender"],"why":"The hash covers every byte, so it changes. The signature was made for the old bytes, so recovery now returns some other address."},
+  {"q":"A raw transaction starts with the byte <code>f8</code> instead of <code>02</code>. What is it?","a":["A legacy transaction: the list starts at once","A transaction of type 248","A blob transaction","An invalid transaction with a damaged type"],"why":"Legacy transactions have no type byte, so the first byte is already the RLP list header, like the first transaction of 2015. Type bytes are small numbers such as 02."},
+  {"q":"How many items are in the RLP list of a signed type-2 transaction?","input":["12","twelve"],"why":"Nine fields that say what to do (chain ID to access list) plus y parity, r and s. The type byte sits in front of the list, not inside it."},
+  {"q":"Which field does a transaction leave empty when it creates a new contract?","a":["To","Data","Nonce","Gas limit"],"why":"An empty “to” means “create a contract”; the code goes in the data field. Nonce and gas limit are needed by every transaction."}
+]</script></div>

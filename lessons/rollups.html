@@ -1,0 +1,68 @@
+<p class="tldr">A rollup runs transactions on its own chain and posts their data and a commitment to the result on Ethereum, so thousands of transactions share one Ethereum fee.</p>
+
+<h2>Execute elsewhere, settle here</h2>
+<p>Every Ethereum node runs every transaction again to check it. The block <g-t>gas limit</g-t> of 60,000,000 keeps that possible on ordinary hardware, and it is why block space is scarce.</p>
+<p>A <g-t>rollup</g-t> moves the running somewhere else: its own chain, called a <g-t>layer 2</g-t> (L2). Ethereum, layer 1 (L1), only stores what is needed to check the result.</p>
+<ol class="steps">
+  <li>Users send transactions to the rollup’s <g-t>sequencer</g-t>, which orders them and runs them on L2.</li>
+  <li>The sequencer compresses a batch of them and posts the data on Ethereum.</li>
+  <li>It also posts a commitment to the result: the L2 <g-t>state root</g-t> after the batch.</li>
+  <li>Since the data is public on L1, anyone can run the batch again and see whether that root is right.</li>
+</ol>
+
+<figure class="fig"><svg viewBox="0 0 480 172" role="img" aria-label="Many L2 transactions go to the sequencer, which posts two things into one Ethereum block: the compressed transaction data and the new L2 state root. Anyone can recompute the root from the data.">
+<defs><marker id="ah-ru" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1L10 5L0 9z"/></marker></defs>
+<text class="b" x="1" y="16">Layer 2</text><text class="b" x="318" y="16">Ethereum block</text>
+<g><rect class="bx" x="1" y="30" width="16" height="16" rx="2"/><rect class="bx" x="21" y="30" width="16" height="16" rx="2"/><rect class="bx" x="41" y="30" width="16" height="16" rx="2"/><rect class="bx" x="61" y="30" width="16" height="16" rx="2"/><rect class="bx" x="81" y="30" width="16" height="16" rx="2"/>
+<rect class="bx" x="1" y="50" width="16" height="16" rx="2"/><rect class="bx" x="21" y="50" width="16" height="16" rx="2"/><rect class="bx" x="41" y="50" width="16" height="16" rx="2"/><rect class="bx" x="61" y="50" width="16" height="16" rx="2"/><rect class="bx" x="81" y="50" width="16" height="16" rx="2"/>
+<rect class="bx" x="1" y="70" width="16" height="16" rx="2"/><rect class="bx" x="21" y="70" width="16" height="16" rx="2"/><rect class="bx" x="41" y="70" width="16" height="16" rx="2"/><rect class="bx" x="61" y="70" width="16" height="16" rx="2"/><rect class="bx" x="81" y="70" width="16" height="16" rx="2"/></g>
+<text class="t2" x="1" y="106">transactions</text>
+<path class="ln" d="M104 58H138" marker-end="url(#ah-ru)"/>
+<rect class="bx2" x="142" y="34" width="124" height="48" rx="3"/><text x="204" y="54" text-anchor="middle">sequencer</text><text class="t2" x="204" y="72" text-anchor="middle">order, run, pack</text>
+<path class="ln" d="M266 58H314" marker-end="url(#ah-ru)"/>
+<rect class="bx2" x="318" y="26" width="161" height="86" rx="3"/>
+<rect class="bx" x="328" y="36" width="141" height="30" rx="2"/><text x="398" y="56" text-anchor="middle">batch data</text>
+<rect class="bx" x="328" y="72" width="141" height="30" rx="2"/><text x="398" y="92" text-anchor="middle">L2 state root</text>
+<path class="ln ac dash" d="M324 51C296 51 296 87 322 87" stroke-width="2" marker-end="url(#ah-ru)"/>
+<text x="479" y="140" text-anchor="end"><tspan class="tac b">Anyone</tspan> can run the data again and check the root.</text>
+<text class="t2" x="479" y="162" text-anchor="end">That check is what makes the L2 safe to use.</text>
+</svg><figcaption>One Ethereum block carries the data of many L2 transactions and a single root that sums up their result.</figcaption></figure>
+
+<h2>Why it is cheap</h2>
+<p>The batch pays Ethereum once, and its transactions split the bill. The data goes into <g-t k="blob">blobs</g-t>, block space made for exactly this (<a data-l="blobs"></a>).</p>
+
+<div data-widget="rollup-sim"></div>
+
+<div class="tip"><p>Drag the batch from 50 to 10,000 transactions and watch the cost per transaction. A blob is paid for whole, even when it is 4% full.</p></div>
+
+<h2>Who says the root is right?</h2>
+<p>Ethereum does not run the L2 transactions, so it needs another reason to accept the posted root. There are two designs.</p>
+<p>An <g-t>optimistic rollup</g-t> accepts the root unless someone proves it wrong. Anyone can send a fraud proof during a challenge window of about 7 days. That is why moving funds back to L1 takes a week. Arbitrum and OP Mainnet work this way.</p>
+<p>A <g-t>ZK rollup</g-t> attaches a validity proof: a short piece of math showing that the new root follows from the batch. A contract on Ethereum checks it, and a wrong root cannot pass. No window is needed. zkSync, Scroll, Linea and Starknet work this way.</p>
+<p>Switch the widget to <strong>ZK rollup</strong>: the proof costs extra gas on L1, and step 3 of the timeline changes.</p>
+
+<div class="warn"><p>Two caveats today. Most rollups run a single sequencer, which can delay or leave out your transaction. And most have upgrade keys: whoever holds them can change the contracts on L1, so you trust those people too.</p></div>
+
+<div class="key">
+  <ul>
+    <li>A rollup executes on L2 and posts data plus a state root on Ethereum.</li>
+    <li>The posted data lets anyone rebuild the L2 and check the root.</li>
+    <li>Fees are low because one L1 posting is shared by the whole batch.</li>
+    <li>Optimistic: right unless proven wrong within about 7 days. ZK: proven right at once.</li>
+    <li>Single sequencers and upgrade keys are trust you still give today.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"Posting a batch costs 2,000,000 gwei on L1. The batch holds 4,000 transactions. What is the L1 cost per transaction, in gwei?","input":["500","500 gwei"],"why":"2,000,000 ÷ 4,000 = 500 gwei. The batch pays once and its transactions share the bill, which is the whole reason rollup fees are low."},
+  {"q":"The widget assumes 100 bytes per transaction and 131,072 bytes per blob. How many blobs does a batch of 2,000 transactions need?","input":["2","two","2 blobs"],"hint":"Blobs are bought whole.","why":"2,000 × 100 = 200,000 bytes. One blob holds 131,072, so a second blob is needed even though it stays about half empty."},
+  {"q":"How many days is the challenge window of an optimistic rollup, roughly?","input":["7","seven","7 days"],"why":"About 7 days. During that time anyone can prove a posted root wrong, so L1 treats the root as final only afterwards."},
+  {"q":"In the widget you shrink the batch from 10,000 to 50 transactions. What happens to the L1 cost per transaction?","a":["It rises sharply","It falls: less data is posted","It stays the same","It becomes zero below one blob"],"why":"The posting transaction and the first blob cost the same for 50 transactions as for 1,000. With fewer transactions to share that fixed cost, each pays far more."},
+  {"q":"A batch of 50 transactions is 5,000 bytes. How much blob space does the rollup pay for?","a":["One whole blob, 131,072 bytes","Exactly 5,000 bytes","4% of the price of a blob","Nothing until the blob is full"],"why":"Blob gas is charged per blob, 131,072 each, no matter how much of it is used. This is why sequencers wait to fill a batch."},
+  {"q":"The sequencer of an optimistic rollup posts a wrong state root, and nobody challenges it for the whole window. What happens?","a":["L1 accepts the wrong root as final","L1 rejects it: Ethereum re-runs the batch","The root is rolled back after 7 more days","The sequencer’s proof fails to verify"],"why":"Optimistic means assumed right unless someone proves fraud in time. Ethereum never runs the batch itself, so the design depends on at least one honest party watching."},
+  {"q":"The sequencer of a ZK rollup tries to post a wrong state root. What happens?","a":["No valid proof exists, so the L1 contract rejects it","It stands unless challenged within 7 days","It is accepted, then fixed by the next batch","Validators vote on whether to accept it"],"why":"A validity proof can only be made for a root that really follows from the batch. The contract checks the proof at once, so there is nothing to challenge later."},
+  {"q":"Why does a rollup post its transaction data on Ethereum and not only the state root?","a":["So anyone can rebuild the L2 state and check the root","So Ethereum nodes can execute the transactions","Because the root is too large to store alone","So users can pay their fees in ether"],"why":"A root alone cannot be checked or challenged: you need the inputs that produced it. Ethereum stores the data but does not execute it."},
+  {"q":"You withdraw from an optimistic rollup to L1 and it takes a week. Why?","a":["The root with your withdrawal can still be challenged","Ethereum needs a week to finalize a block","The sequencer batches withdrawals weekly","The data must first be deleted from the blobs"],"why":"L1 pays out only from a state root it accepts, and it accepts an optimistic root only after the challenge window. Ethereum’s own finality takes minutes, not days."},
+  {"q":"In the widget, switching to <strong>ZK rollup</strong> raises the gas fee of the batch. What is the extra gas for?","a":["Checking the validity proof on L1","Running every L2 transaction on L1","Paying challengers during the window","Storing the blobs for 7 days"],"why":"The model adds 300,000 gas for the contract that verifies the proof. That cost is also shared by the batch, and in return no challenge window is needed."},
+  {"q":"A rollup has one sequencer and it ignores your transaction. What is true?","a":["It can delay or leave you out; that is a known weakness","Nothing can go wrong: L1 validators order L2 transactions","It can spend your funds without your signature","Your transaction is posted to L1 anyway after 12 seconds"],"why":"A single sequencer decides what goes into batches, so it can censor or stall. It cannot forge your signature, and L1 validators do not order L2 transactions."}
+]</script></div>

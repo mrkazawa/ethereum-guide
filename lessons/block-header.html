@@ -1,0 +1,91 @@
+<p class="tldr">A block header is a list of 21 fields that commits to everything in the block, and its Keccak-256 hash is the block’s name.</p>
+
+<h2>A small list that covers everything</h2>
+<p>A block has a body (transactions and withdrawals) and a <g-t>block header</g-t>. The header of the block below is 635 bytes, yet nothing in the block can change without changing it.</p>
+<p>It manages that by storing hashes. Each large thing, such as the list of transactions or the whole <g-t>state</g-t>, is boiled down to one 32-byte root.</p>
+
+<figure class="fig"><svg viewBox="0 0 480 246" role="img" aria-label="A header in the middle. Its parentHash points to the previous header. Its stateRoot, transactionsRoot, receiptsRoot and withdrawalsRoot each point to data outside the header. The whole header is hashed into the block hash.">
+<defs><marker id="ah-bh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1L10 5L0 9z"/></marker></defs>
+<rect class="bx2" x="150" y="8" width="184" height="184" rx="3"/>
+<text class="mono" x="162" y="36">parentHash</text>
+<text class="mono" x="162" y="64">stateRoot</text>
+<text class="mono" x="162" y="92">transactionsRoot</text>
+<text class="mono" x="162" y="120">receiptsRoot</text>
+<text class="mono" x="162" y="148">withdrawalsRoot</text>
+<text class="t2" x="162" y="176">and 16 more fields</text>
+<rect class="bx" x="1" y="14" width="112" height="46" rx="3"/><text x="57" y="33" text-anchor="middle">previous</text><text x="57" y="51" text-anchor="middle">header</text>
+<path class="ln" d="M150 31H115" marker-end="url(#ah-bh)"/>
+<rect class="bx" x="366" y="46" width="113" height="26" rx="3"/><text x="422" y="64" text-anchor="middle">all accounts</text>
+<rect class="bx" x="366" y="74" width="113" height="26" rx="3"/><text x="422" y="92" text-anchor="middle">77 transactions</text>
+<rect class="bx" x="366" y="102" width="113" height="26" rx="3"/><text x="422" y="120" text-anchor="middle">77 receipts</text>
+<rect class="bx" x="366" y="130" width="113" height="26" rx="3"/><text x="422" y="148" text-anchor="middle">withdrawals</text>
+<path class="ln" d="M334 59H364M334 87H364M334 115H364M334 143H364" marker-end="url(#ah-bh)"/>
+<path class="ln ac" d="M242 192V214" stroke-width="2" marker-end="url(#ah-bh)"/>
+<text x="242" y="236" text-anchor="middle"><tspan class="tac b">Keccak-256</tspan> of the header = block hash</text>
+</svg><figcaption>Each root stands for data that lives outside the header, and the block hash stands for the header.</figcaption></figure>
+
+<p>The 21 fields do five jobs:</p>
+<table>
+  <thead><tr><th>Job</th><th>Fields</th></tr></thead>
+  <tbody>
+    <tr><td>Point to the parent</td><td><code>parentHash</code></td></tr>
+    <tr><td>Commit to the result</td><td><code>stateRoot</code></td></tr>
+    <tr><td>Commit to the contents</td><td><code>transactionsRoot</code>, <code>receiptsRoot</code>, <code>logsBloom</code>, <code>withdrawalsRoot</code>, <code>requestsHash</code></td></tr>
+    <tr><td>Count the resources</td><td><code>gasLimit</code>, <code>gasUsed</code>, <code>baseFeePerGas</code>, <code>blobGasUsed</code>, <code>excessBlobGas</code></td></tr>
+    <tr><td>Link to consensus</td><td><code>parentBeaconBlockRoot</code>, <code>mixHash</code></td></tr>
+  </tbody>
+</table>
+<p>The rest are the block number, the timestamp, the fee recipient, 32 free bytes of extra data, and a few leftovers explained below.</p>
+
+<h2>The hash is the block’s name</h2>
+<p>The <g-t>block hash</g-t> is <a data-l="keccak">Keccak-256</a> of the header, encoded with <a data-l="rlp">RLP</a>. The next block stores that hash as its <code>parentHash</code>.</p>
+<p>So editing an old block changes its hash, which breaks the link in the block after it, and in every block after that.</p>
+
+<div data-widget="header-lab"></div>
+
+<div class="tip"><p>Press <strong>Hash the header</strong>: the result is the real hash of block 26,620,797. Then raise <strong>Gas used</strong> by 1 and read how many bits changed.</p></div>
+
+<h2>Proof-of-work leftovers</h2>
+<p>Until <g-t k="the merge">the Merge</g-t> in 2022, miners searched for a <code>nonce</code> that met the <code>difficulty</code>. Validators do not mine, but removing fields would break software that reads headers, so they stay with fixed values:</p>
+<ul>
+  <li><code>difficulty</code> is 0 and <code>nonce</code> is 8 zero bytes.</li>
+  <li><code>sha3Uncles</code> is always the hash of an empty list, <code>1dcc4de8…</code>.</li>
+  <li><code>mixHash</code> got a new job: it carries <g-t>prevRandao</g-t>, a random value from the <g-t>beacon chain</g-t> that contracts can read.</li>
+</ul>
+<p>Switch the widget to <strong>Genesis, 2015</strong>: 15 fields, a real difficulty and the nonce <code>0x42</code>. Upgrades added the other six:</p>
+<table>
+  <thead><tr><th>Upgrade</th><th>New header field</th></tr></thead>
+  <tbody>
+    <tr><td>London, 2021</td><td><code>baseFeePerGas</code></td></tr>
+    <tr><td>Shanghai, 2023</td><td><code>withdrawalsRoot</code></td></tr>
+    <tr><td>Cancun, 2024</td><td><code>blobGasUsed</code>, <code>excessBlobGas</code>, <code>parentBeaconBlockRoot</code></td></tr>
+    <tr><td>Prague, 2025</td><td><code>requestsHash</code></td></tr>
+  </tbody>
+</table>
+
+<h2>Inside a beacon block</h2>
+<p>Since the Merge this block does not travel alone. A validator puts it inside a beacon block, and the votes of <a data-l="pos-basics">proof of stake</a> are cast on that beacon block.</p>
+<p>The link goes both ways: the beacon block contains the header, and the header’s <code>parentBeaconBlockRoot</code> names the previous beacon block.</p>
+
+<div class="key">
+  <ul>
+    <li>The header has 21 fields. Roots in it commit to the state, the transactions, the receipts and the withdrawals.</li>
+    <li>Block hash = Keccak-256 of the RLP-encoded header. Each header stores its parent’s hash.</li>
+    <li>Change one bit anywhere in a block and its hash changes completely.</li>
+    <li>Difficulty, nonce and the uncles hash are proof-of-work leftovers with fixed values; <code>mixHash</code> now carries prevRandao.</li>
+    <li>Since the Merge the execution block travels inside a beacon block.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"Switch the widget to <strong>Genesis, 2015</strong>. How many fields does that header have?","input":["15","fifteen","15 fields"],"hint":"The line next to the switch counts them.","why":"The 2015 header has 15 fields. The six others (base fee, withdrawals root, two blob fields, parent beacon block root, requests hash) were added by later upgrades."},
+  {"q":"The widget shows block 26,620,797 used 786,432 blob gas. One blob is 131,072 blob gas. How many blobs did the block carry?","input":["6","six","6 blobs"],"why":"786,432 ÷ 131,072 = 6. The header counts blob gas, not blobs, so you divide by the gas of one blob."},
+  {"q":"In the widget you hash the real header, then change <strong>Gas used</strong> from 4,723,328 to 4,723,329. What happens to the hash?","a":["About half of its 256 bits flip","Only its last hex digit goes up by one","Nothing: gas used is not part of the hash","It gets one byte longer"],"why":"Every header byte goes into Keccak-256, and a one-digit change flips about half of the output bits (129 of 256 here). A hash never changes “a little”."},
+  {"q":"Someone swaps one transaction in an old block but keeps its header as it was. How is this noticed?","a":["The transactions no longer match transactionsRoot","It is not noticed: the header does not cover the body","The nonce no longer meets the difficulty","The header’s gasUsed updates itself"],"why":"transactionsRoot is a hash over all transactions, so a swapped one gives a different root than the header holds. Fixing the root instead would change the block hash and break the next block’s parentHash."},
+  {"q":"Block 500 is edited and its header fixed up to match. Which blocks now have a broken link?","a":["Block 501, then every block after it","Only block 500 itself","Block 499, whose hash is stored in block 500","None, as long as the state root still matches"],"why":"Block 501 stores the old hash of block 500 as parentHash. Repairing 501 changes its own hash, which breaks 502, and so on. Earlier blocks are untouched: links point backward."},
+  {"q":"A header from 2026 has difficulty 0 and a nonce of 8 zero bytes. What does that tell you?","a":["Nothing unusual: both values are fixed","The block is invalid: no work was done","Validators mine at the lowest difficulty","The block has not been finalized yet"],"why":"Since the Merge no one mines. The two fields stay in the header so old software can still read it, always with these values."},
+  {"q":"A contract wants a random number from the chain. Which header field supplies it today?","a":["mixHash, which now carries prevRandao","nonce, as in proof of work","extraData, set by the block builder","parentBeaconBlockRoot"],"why":"mixHash was part of the mining proof; since the Merge it holds prevRandao, the beacon chain’s random value. The nonce is 8 zero bytes now."},
+  {"q":"You want to check an account’s balance as it was right after block N. Which header field commits to it?","a":["stateRoot","transactionsRoot","receiptsRoot","logsBloom"],"why":"stateRoot is the root over all accounts after the block ran. transactionsRoot covers only what was sent, not the balances that resulted."},
+  {"q":"The block in the widget used 4,723,328 gas with a gas limit of 60,000,000. What happens to the base fee in the next block?","a":["It falls: the block is under the 30,000,000 target","It rises: the block is not empty","It stays: the block is under the limit","The header does not affect it"],"why":"The gas target is half the limit. A block under target lowers the next base fee (<a data-l=\"fee-market\">the fee market</a>), and the header carries both numbers needed to compute it."},
+  {"q":"How does an execution block reach other nodes since the Merge?","a":["Inside a beacon block","On its own, ordered by block number","Inside the extra data of the next block","Split over several blobs"],"why":"A validator proposes a beacon block that contains the execution block. Consensus votes on the beacon block, and the header points back with parentBeaconBlockRoot."}
+]</script></div>

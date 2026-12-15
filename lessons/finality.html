@@ -1,0 +1,56 @@
+<p class="tldr">When two-thirds of the stake votes for two checkpoints in a row, the earlier one is final: undoing it would destroy at least a third of all staked ether.</p>
+
+<h2>Checkpoints and votes</h2>
+<p>The first slot of every epoch is a <g-t>checkpoint</g-t>. Each <g-t>attestation</g-t> carries a vote that links two of them: from a <strong>source</strong> (the last justified checkpoint) to a <strong>target</strong> (the checkpoint of the current epoch).</p>
+<ol class="steps">
+  <li>Validators holding at least two-thirds of the total stake vote for the same source → target link. The target becomes <g-t>justified</g-t>.</li>
+  <li>In the next epoch they vote from that checkpoint to the new one. Two checkpoints in a row are now justified, and the earlier one is <strong>finalized</strong>.</li>
+</ol>
+<p>Votes count by stake, not by head. With 30 million ETH staked, a checkpoint needs votes from 20 million ETH.</p>
+<p>In the normal case a block is final about two epochs, 12.8 minutes, after it was proposed.</p>
+
+<h2>What “final” is worth</h2>
+<p>To revert a finalized block, a conflicting checkpoint must be finalized too. Both need two-thirds of the stake.</p>
+<figure class="fig"><svg viewBox="0 0 480 168" role="img" aria-label="A bar stands for all staked ether. Two-thirds vote to finalize checkpoint X, two-thirds vote to finalize a conflicting checkpoint Y. The two groups must overlap by at least one third of the stake, and that third signed both votes and is slashed">
+<text class="t2" x="30" y="18">all staked ether</text>
+<rect class="bx" x="30" y="26" width="420" height="14" rx="2"/><path class="ln" d="M170 22V44M310 22V44"/>
+<text class="t2 mono" x="170" y="18" text-anchor="middle">1/3</text><text class="t2 mono" x="310" y="18" text-anchor="middle">2/3</text>
+<rect class="bads" x="170" y="56" width="140" height="78" rx="2"/>
+<rect class="bx2" x="30" y="62" width="280" height="26" rx="2"/><text x="40" y="80">2/3 finalize X</text>
+<rect class="bx2" x="170" y="102" width="280" height="26" rx="2"/><text x="440" y="120" text-anchor="end">2/3 finalize Y</text>
+<path class="ln sbad dash" d="M170 50V140M310 50V140"/>
+<text class="bad b" x="240" y="160" text-anchor="middle">at least 1/3 signed both: slashed</text>
+</svg><figcaption>Two groups of two-thirds cannot fit in one whole without sharing a third, and that third signed two contradictory votes.</figcaption></figure>
+<p>Contradictory votes are provable from the signatures, and they are slashed (<a data-l="slashing"></a>). So finality is <strong>economic</strong>: with 30 million ETH staked, reverting a finalized block burns at least 10 million ETH of the attackers’ own money.</p>
+
+<h2>When a third goes offline</h2>
+<p>Without two-thirds voting, nothing is justified. Blocks keep coming every slot, but they are not finalized.</p>
+<p>After 4 epochs without <g-t>finality</g-t> the <g-t>inactivity leak</g-t> starts. Each epoch it takes ether from the validators that are not voting, and the amount grows every epoch they stay away. Validators that vote lose nothing.</p>
+<p>The offline share of the stake shrinks until the online validators are two-thirds of what is left. Then finality returns. A validator whose effective balance falls to 16 ETH is ejected.</p>
+
+<div data-widget="finality-sim"></div>
+
+<div class="tip"><p>Pull <strong>Validators online</strong> down to 60% and let it run: finality comes back after about 13 days, when each offline validator has leaked to about 24.7 ETH. Then try 50%.</p></div>
+
+<div class="key">
+  <ul>
+    <li>Checkpoint = first slot of an epoch. Two-thirds of the stake justifies it.</li>
+    <li>Two justified checkpoints in a row finalize the earlier one: about 12.8 minutes.</li>
+    <li>Reverting a finalized block means at least a third of all stake gets slashed.</li>
+    <li>Below two-thirds online, blocks continue but finality stops.</li>
+    <li>The inactivity leak drains offline validators until the rest hold two-thirds again.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"30 million ETH is staked. How many million ETH must vote for a checkpoint to justify it, at least?","input":["20","20 million","20m","20000000","20 million eth","20000000 eth"],"hint":"two-thirds of the total","why":"Two-thirds of 30 million is 20 million. The count is by stake, so it does not matter how many validators hold that ether."},
+  {"q":"100 validators with 32 ETH each; only 60 are online. Ignoring the leak, how many more must come back online before checkpoints are justified again?","input":["7","seven","7 validators","7 more"],"hint":"Two-thirds of 100 is 66.67.","why":"66 validators are 66% of the stake, just under two-thirds; 67 are enough. 67 − 60 = 7."},
+  {"q":"The checkpoint of epoch 50 is justified. In epoch 51 only 60% of the stake votes. What is the status of checkpoint 50?","a":["Justified, but not finalized","Finalized, since 60% is a majority","No longer justified","Deleted together with its blocks"],"why":"Finalizing 50 needs the next checkpoint justified from it, which takes two-thirds, not a simple majority. Checkpoint 50 keeps its justified status and waits."},
+  {"q":"40% of the stake goes offline at once. What continues and what stops?","a":["Blocks continue, finality stops","Blocks and finality both stop","Both continue at 60% speed","Finality continues, blocks stop"],"why":"Online proposers still produce blocks in their slots. Only justification needs two-thirds, so the chain grows without finalizing."},
+  {"q":"During an inactivity leak, whose balances shrink?","a":["Only validators that are not voting","All validators, by the same amount","Only proposers that missed a slot","Nobody: rewards pause, balances stay"],"why":"The leak charges validators that fail to vote, more each epoch. Voting validators keep their balance, which is how their share of the stake climbs back to two-thirds."},
+  {"q":"An attacker wants to replace a finalized block with a conflicting one. What is the least it must cost them?","a":["A third of all staked ether, slashed","Two-thirds of all staked ether, locked for a year","The rewards of two epochs","Nothing, if they act within 12.8 minutes"],"why":"Two conflicting finalized checkpoints each need two-thirds, so at least one-third of the stake signed both and is slashed. It needs two-thirds of the votes, but the part that is destroyed is the overlapping third."},
+  {"q":"One validator has 2,048 ETH. Ten others have 32 ETH each. Whose votes weigh more toward the two-thirds?","a":["The single large validator, 2,048 ETH against 320 ETH","The ten, because votes are counted per validator","Neither: every vote is capped at 32 ETH","Neither: weight depends on time staked"],"why":"The threshold is two-thirds of the stake. A validator’s vote counts with its effective balance, up to 2,048 ETH."},
+  {"q":"In the simulator you leave 50% of the validators online. What finally restores finality?","a":["Offline validators leak down to 16 ETH and are ejected","The threshold drops from two-thirds to one-half","Online validators receive the leaked ether","The chain restarts from the last finalized checkpoint"],"why":"With half offline, the rest are two-thirds only once the offline validators are down to 16 ETH each, and that is the ejection balance: they leave the validator set. The threshold never changes and leaked ether is destroyed, not handed over."},
+  {"q":"In the simulator with 60% online, finality returns when each offline validator holds about 24.7 ETH. Why about then?","a":["60 × 32 ETH is then two-thirds of the remaining stake","The leak always stops after 25% is lost","Offline validators are ejected below 25 ETH","Thirteen days is the leak’s fixed length"],"why":"Online stake is 60 × 32 = 1,920 ETH. It becomes two-thirds once the offline stake is 960 ETH, which is 24 ETH of effective balance for each of the 40. Ejection only happens at 16 ETH."},
+  {"q":"You are paid in a block proposed one minute ago. How does its safety change over the next quarter of an hour?","a":["It can be reorged now, but is finalized within that time","It is final as soon as it appears in a block","It becomes final only after about 13 days","It is never final, only less likely to change"],"why":"A fresh block has votes but no finality. In the normal case it is finalized about two epochs (12.8 minutes) after it was proposed, and from then on reverting it means mass slashing."}
+]</script></div>

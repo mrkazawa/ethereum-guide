@@ -1,0 +1,72 @@
+<p class="tldr">For every address the state stores four fields: nonce, balance, storage root and code hash. The last two tell a key account from a contract.</p>
+
+<h2>Four fields</h2>
+<table>
+  <thead><tr><th>Field</th><th>Key account</th><th>Contract</th></tr></thead>
+  <tbody>
+    <tr><td><g-t>Nonce</g-t></td><td>Transactions sent so far</td><td>Contracts it has created, starting at 1</td></tr>
+    <tr><td><g-t>Balance</g-t></td><td>Wei it holds</td><td>Wei it holds</td></tr>
+    <tr><td><g-t>Storage root</g-t></td><td>The empty root, <code>56e81f…b421</code></td><td>Root hash of its storage slots</td></tr>
+    <tr><td><g-t>Code hash</g-t></td><td>Hash of nothing, <code>c5d246…a470</code></td><td>Keccak-256 of its bytecode</td></tr>
+  </tbody>
+</table>
+<p>A key account, or <g-t k="eoa">externally owned account</g-t>, has no code and no storage. So every key account carries the same two hashes: the root of an empty trie and the Keccak-256 hash of zero bytes.</p>
+
+<div data-widget="account-state"></div>
+
+<div class="tip"><p>Set the balance to 0 and watch 9 bytes shrink to one. Then switch to <strong>Contract</strong>: pick another code and only the code hash changes; put a number in slot 0 and only the storage root changes.</p></div>
+
+<h2>How it is stored</h2>
+<ol class="steps">
+  <li>The four fields are written as one <g-t>RLP</g-t> list. With nonce 0 and 1 ETH that is 78 bytes.</li>
+  <li>The bytes go into the state <g-t>trie</g-t> under the key <code>keccak256(address)</code>.</li>
+  <li>The root of that trie is the <g-t>state root</g-t> in every block header (<a data-l="trie"></a>).</li>
+</ol>
+<p>The account does not contain its storage or its code. It holds two hashes that point at them.</p>
+
+<figure class="fig"><svg viewBox="0 0 460 170" role="img" aria-label="An account is found in the state trie under keccak256 of its address; its storage root points to a separate storage trie of slots and values, and its code hash points to the bytecode">
+<defs><marker id="ah-acct" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<text x="110" y="18" text-anchor="middle" class="mut sm">under keccak256(address)</text>
+<rect x="20" y="30" width="180" height="120" rx="3" class="bx"/>
+<path d="M20 60H200M20 90H200M20 120H200" class="ln"/>
+<text x="34" y="50">nonce</text><text x="34" y="80">balance</text><text x="34" y="110" class="b">storage root</text><text x="34" y="140" class="b">code hash</text>
+<rect x="290" y="50" width="160" height="44" rx="3" class="bx2"/>
+<text x="370" y="69" text-anchor="middle" class="b">storage trie</text><text x="370" y="86" text-anchor="middle" class="mut sm">slot → value</text>
+<rect x="290" y="113" width="160" height="44" rx="3" class="bx2"/>
+<text x="370" y="132" text-anchor="middle" class="b">code</text><text x="370" y="149" text-anchor="middle" class="mut sm">the bytecode</text>
+<path d="M200 105H245V72H287" class="ln" marker-end="url(#ah-acct)"/>
+<path d="M200 135H287" class="ln" marker-end="url(#ah-acct)"/>
+</svg><figcaption>Two of the four fields are hashes of data kept elsewhere, so an account stays small however much a contract stores.</figcaption></figure>
+
+<p>An address that was never used is not in the trie at all. Reading it gives nonce 0, balance 0, no code.</p>
+
+<h2>Key account or contract</h2>
+<p>The code hash decides. If it is the hash of nothing, a <g-t>private key</g-t> controls the account. If it is anything else, the account has code, and that code runs whenever the account is called.</p>
+<p>A contract gets its code once, when it is deployed (<a data-l="deploy"></a>). Its storage root changes each time the code writes to a slot (<a data-l="storage"></a>).</p>
+
+<h2>A key account that borrows code</h2>
+<p>Since the Pectra upgrade (May 2025, <g-t>EIP-7702</g-t>), a key account may hold exactly one kind of code: the 23 bytes <code>0xef0100</code> followed by a contract’s address. This is a <g-t>delegation designator</g-t>.</p>
+<p>Calls to the account then run that contract’s code, with the account’s own balance and storage. The private key still controls the account and can remove the delegation (<a data-l="smart-accounts"></a>).</p>
+
+<div class="key">
+  <ul>
+    <li>An account is four fields: nonce, balance, storage root, code hash.</li>
+    <li>It is stored as an RLP list under keccak256(address) in the state trie.</li>
+    <li>Key account: empty storage root and the hash of empty code. Contract: real code and storage.</li>
+    <li>Storage and code live outside the account; it keeps only their hashes.</li>
+    <li>EIP-7702 lets a key account hold a 23-byte pointer to a contract’s code.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"In the widget, a key account with nonce 0 and a balance of 1 ETH takes 78 bytes. Set the balance to 0. How many bytes is the account now?","input":["70"],"hint":"Type 0 into the balance field and read the line under the bytes.","why":"1 ETH is an 8-byte number plus a 1-byte prefix (9 bytes); zero is the single byte 80. 78 − 9 + 1 = 70."},
+  {"q":"How many bytes long is the code of a key account that delegates under EIP-7702?","input":["23"],"hint":"Three bytes of marker plus an address.","why":"0xef0100 is 3 bytes and an address is 20, so 23. The account field still holds only the 32-byte hash of those 23 bytes."},
+  {"q":"How many fields does the state store for one account?","input":["4","four"],"hint":"Count the rows of the table.","why":"Nonce, balance, storage root and code hash. The address is not one of them: it is the key the account is found under."},
+  {"q":"An account has nonce 7 and code hash <code>c5d246…a470</code>. What is it?","a":["A key account that has sent 7 transactions","A contract that has been called 7 times","A contract that has created 7 contracts","A key account that has received 7 payments"],"why":"c5d246…a470 is the hash of empty code, so a private key controls it, and its nonce counts the transactions it sent. Receiving payments never changes a nonce."},
+  {"q":"A contract runs and writes a new value to one of its storage slots. Which field of its account changes?","a":["The storage root","The code hash","The nonce","None of the four"],"why":"The storage root is the root hash of all its slots, so any changed slot gives a new root. The code hash stays the same because the code did not change."},
+  {"q":"Two contracts were deployed with identical bytecode but have been used differently since. What do their accounts have in common?","a":["The code hash","The storage root","The address","The whole RLP encoding"],"why":"Equal code gives an equal Keccak-256 hash. Their storage roots follow what each one stored, and their addresses differ."},
+  {"q":"Where in the state trie does a node look for the account of address A?","a":["Under the key keccak256(A)","Under the key A itself","Under A’s code hash","Under A’s nonce and balance"],"why":"The state trie hashes every address with Keccak-256 and uses the hash as the key. The fields are the value stored there, not part of the key."},
+  {"q":"You make a fresh private key and look up its address before anyone has sent anything to it. What does the state hold for it?","a":["Nothing: it reads as nonce 0, balance 0","An entry with the two empty hashes","An entry reserved by your wallet","The public key, waiting for a payment"],"why":"An unused address has no entry in the trie; nodes answer with zeros for it. Making a key touches no network, so nothing can have been stored."},
+  {"q":"You send 1 ETH from your key account to a friend. Which of your account’s fields change?","a":["Nonce and balance","Balance only","Balance and storage root","All four fields"],"why":"The nonce goes up by one and the balance drops by the amount plus the fee. A key account has no storage and no code, so those two hashes stay."},
+  {"q":"An account’s code is 23 bytes: <code>0xef0100</code> followed by an address. Who can sign transactions for this account?","a":["The holder of its private key, as before","Nobody, since it is now a contract","The contract whose address follows","Anyone who calls the account"],"why":"It is still a key account; the 23 bytes only say whose code to run when it is called. A delegation does not replace the key."}
+]</script></div>

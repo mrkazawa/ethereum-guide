@@ -1,0 +1,62 @@
+<p class="tldr">An upgradeable contract is two contracts: a proxy that keeps the address and the data, and a replaceable implementation whose code the proxy borrows with DELEGATECALL.</p>
+
+<h2>Code cannot change</h2>
+<p>Once a contract is deployed, its code is fixed (<a data-l="deploy"></a>). Fixing a bug means deploying a new contract at a new address with empty storage, and asking every user and app to move.</p>
+
+<h2>Split the contract in two</h2>
+<ul>
+  <li>The <g-t>proxy</g-t> is the address everyone uses. It holds the storage and almost no logic.</li>
+  <li>The <g-t>implementation</g-t> holds the logic. Its own storage is never used.</li>
+</ul>
+<p>The proxy forwards every call with <g-t>DELEGATECALL</g-t>: the implementation’s code runs, but it reads and writes the <strong>proxy’s</strong> storage, and the caller it sees is still the user (<a data-l="calls"></a>).</p>
+<figure class="fig"><svg viewBox="0 0 480 196" role="img" aria-label="A user calls the proxy. The proxy holds the storage, including one slot with the implementation's address, and delegate-calls implementation version 1, which holds only code. Version 2 waits beside it; an upgrade repoints the slot to it.">
+<defs><marker id="ah-px" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1L10 5L0 9z"/></marker></defs>
+<rect class="bx2" x="1" y="52" width="58" height="34" rx="3"/><text class="b" x="30" y="74" text-anchor="middle">User</text>
+<path class="ln" d="M59 69H102" marker-end="url(#ah-px)"/>
+<rect class="bx" x="108" y="1" width="170" height="152" rx="3"/>
+<text class="b" x="120" y="24">Proxy</text><text class="t2" x="120" y="44">address stays</text>
+<rect class="bx2" x="120" y="56" width="146" height="26" rx="2"/><text x="128" y="74">slot 0: owner</text>
+<rect class="bx2" x="120" y="86" width="146" height="26" rx="2"/><text x="128" y="104">slot 1: total</text>
+<rect class="acs" x="120" y="116" width="146" height="26" rx="2"/><text class="b" x="128" y="134">impl slot: v1</text>
+<path class="ln ac" d="M278 40H334" marker-end="url(#ah-px)"/>
+<rect class="bx" x="340" y="14" width="139" height="52" rx="3"/><text class="b" x="352" y="36">Implementation v1</text><text class="t2" x="352" y="56">code only</text>
+<rect class="bx2" x="340" y="98" width="139" height="52" rx="3"/><text class="b" x="352" y="120">Implementation v2</text><text class="t2" x="352" y="140">code only</text>
+<path class="ln dash" d="M278 129H334" marker-end="url(#ah-px)"/>
+<text class="tac" x="1" y="174">DELEGATECALL: their code, the proxy’s storage</text>
+<text class="t2" x="1" y="193">upgrade = rewrite the impl slot</text>
+</svg><figcaption>Data lives in the proxy; logic lives in whichever implementation the proxy’s slot points to.</figcaption></figure>
+
+<h2>An upgrade writes one slot</h2>
+<p>The proxy keeps the implementation’s address in one storage slot. To upgrade, the admin sends a transaction that writes a new address there. Same address for users, same stored data, new code.</p>
+<p>That slot must never collide with the implementation’s variables, which start at slot 0 (<a data-l="storage"></a>). EIP-1967 puts it far away, at keccak256("eip1967.proxy.implementation") − 1:</p>
+<pre>0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc</pre>
+<p>Ordinary variables never count that high. Subtracting 1 leaves a number with no known hash input, so no mapping entry can land on it either.</p>
+
+<div data-widget="proxy-sim"></div>
+<div class="tip"><p>Call <code>add(5)</code>, upgrade to v2 and call it again: the total continues from 5. Then upgrade to the version with swapped variables and call once more.</p></div>
+
+<h2>Two catches</h2>
+<p><strong>The storage layout must stay compatible.</strong> A new version may add variables after the existing ones, never reorder them. The swapped version above expects <code>total</code> in slot 0, where the proxy holds the owner’s address, so <code>add(5)</code> changes the owner.</p>
+<p><strong>The upgrade key rules the contract.</strong> Whoever holds it can replace all the logic, for example with code that moves every balance to themselves. “The code is immutable” is only as true as the control over that key: check whether it is one person, a group that must sign together, or nobody.</p>
+
+<div class="key">
+  <ul>
+    <li>Proxy = address and storage; implementation = logic.</li>
+    <li>DELEGATECALL runs the implementation’s code on the proxy’s storage.</li>
+    <li>An upgrade writes a new implementation address into the EIP-1967 slot.</li>
+    <li>New versions may only append variables; a changed layout corrupts data.</li>
+    <li>An upgradeable contract is as trustworthy as whoever holds the upgrade key.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"Reset the simulator. Call <code>add(5)</code>, upgrade to v2, call <code>add(5)</code> again. What is <code>total</code> now?","input":["10","0xa","ten"],"why":"The first call stored 5 in the proxy’s slot 1. The upgrade changed only the implementation slot, so v2 added its 5 to the same stored value."},
+  {"q":"Reset the simulator, upgrade to v2 and call <code>add(7)</code> three times. What does slot 2 (<code>calls</code>) hold?","input":["3","0x3","three"],"why":"v2 adds n to total and 1 to calls on every call, whatever n is. Slot 2 was empty before the upgrade, so it counts 3."},
+  {"q":"A user calls <code>add(5)</code> on the proxy while it points to v1. Where is the new total written?","a":["Slot 1 of the proxy","Slot 1 of implementation v1","Slot 1 of both contracts","Nowhere: it is only returned"],"why":"DELEGATECALL runs v1’s code in the proxy’s context, so SSTORE writes the proxy’s storage. The implementation’s own storage stays empty."},
+  {"q":"The admin upgrades the proxy from v1 to v2. What changes at the proxy?","a":["One storage slot: the implementation address","Its address, which every user and app must now update","Its whole storage, which resets to zero","Its own bytecode, replaced by v2’s code"],"why":"An upgrade is a single storage write. The proxy’s code, address and other slots stay as they were; only the code it borrows is different."},
+  {"q":"The proxy is upgraded to the version whose variables are swapped (<code>total</code> first, <code>owner</code> second). A user calls <code>add(5)</code>. What happens?","a":["5 is added to the stored owner address","The EVM detects the mismatch and reverts","total grows by 5, as it did before","The proxy’s storage is wiped clean"],"why":"Storage has no names, only slot numbers. The new code believes total is slot 0 and adds 5 to whatever is there: the owner’s address, which becomes a different account."},
+  {"q":"Why does EIP-1967 keep the implementation address at a hash-derived slot instead of slot 0?","a":["The implementation’s own variables start at slot 0","Slot 0 of every contract already holds its ether balance","Large slot numbers are cheaper to read","It hides the address from block explorers"],"why":"Implementation code runs on the proxy’s storage and uses slots 0, 1, 2… for its variables. A pointer kept there would be overwritten by the first variable."},
+  {"q":"A token is advertised as “immutable code”, but it is a proxy and one person holds the upgrade key. What is the risk?","a":["That person can swap in logic that moves everyone’s balances","None: deployed code can never change","Only that the token could be paused for a while","Any user who pays enough gas can upgrade it"],"why":"The proxy’s code is fixed, but the logic it runs is whatever its slot points to. The key holder can point it at any code; ordinary users cannot write that slot."},
+  {"q":"What would go wrong if the proxy forwarded calls with CALL instead of DELEGATECALL?","a":["The logic would write the implementation’s storage, not the proxy’s","Nothing: the two opcodes differ only in gas cost","Calldata could not be passed along","Ether would be charged for every forwarded call"],"why":"CALL runs code in the callee’s own context, with the proxy as the caller. The data would pile up in the implementation and be left behind by the next upgrade."},
+  {"q":"Version 3 needs one more variable. Where may it go?","a":["After all existing variables","At slot 0, moving the others down","Anywhere: the compiler moves old data","In the implementation’s own storage"],"why":"Existing slots must keep their meaning, so new variables are appended. Nothing migrates old data, and code run by DELEGATECALL never touches the implementation’s storage."}
+]</script></div>

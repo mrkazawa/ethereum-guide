@@ -1,0 +1,61 @@
+<p class="tldr">Validators lock up ether as a deposit, take turns proposing blocks and vote on them; two-thirds of the stake, twice, makes a block final, and cheating destroys stake.</p>
+
+<h2>Validators put ether at risk</h2>
+<p>Someone has to decide which block comes next. In Ethereum that job belongs to <g-t k="validator">validators</g-t>. Anyone can become one by locking at least 32 ETH as a deposit, called the <g-t>stake</g-t>, and running the software.</p>
+<p>Honest work earns a validator new ether. Breaking the rules costs it stake. This scheme is <g-t>proof of stake</g-t>; the details are in <a data-l="validators"></a>.</p>
+
+<h2>One proposer per slot, everyone else votes</h2>
+<ol class="steps">
+  <li>For every 12-second slot the protocol picks one validator at random as the <g-t>proposer</g-t>. More stake means a better chance: 64 ETH is picked about twice as often as 32 ETH.</li>
+  <li>The proposer builds a block and sends it out.</li>
+  <li>Other validators check the block and vote for it. A vote is called an <g-t>attestation</g-t>, and it counts in proportion to the voter’s stake.</li>
+</ol>
+
+<h2>Two-thirds, twice: finality</h2>
+<p>Slots are grouped into <g-t k="epoch">epochs</g-t> of 32 slots, 6.4 minutes. The first block of an epoch is a <g-t>checkpoint</g-t>.</p>
+<figure class="fig"><svg viewBox="0 0 480 140" role="img" aria-label="Three epochs in a row, each starting with a checkpoint. Checkpoint 1 and checkpoint 2 both got votes from two-thirds of the stake, so checkpoint 1 is final and checkpoint 2 is justified. Checkpoint 3 is still collecting votes">
+<text class="t2 sm" x="95" y="16" text-anchor="middle">epoch 1</text><text class="t2 sm" x="245" y="16" text-anchor="middle">epoch 2</text><text class="t2 sm" x="395" y="16" text-anchor="middle">epoch 3</text>
+<path class="ln" d="M20 44H470M170 32V56M320 32V56M470 32V56"/>
+<rect class="acf" x="12" y="35" width="18" height="18" rx="2"/>
+<rect class="acs ln ac" x="162" y="35" width="18" height="18" rx="2"/>
+<rect class="bx" x="312" y="35" width="18" height="18" rx="2"/>
+<text x="12" y="80">checkpoint 1</text><text class="t2 sm" x="12" y="102">2/3 voted</text><text class="tac b" x="12" y="126">final</text>
+<text x="162" y="80">checkpoint 2</text><text class="t2 sm" x="162" y="102">2/3 voted</text><text class="b" x="162" y="126">justified</text>
+<text x="312" y="80">checkpoint 3</text><text class="t2 sm" x="312" y="102">under 2/3 so far</text><text class="t2" x="312" y="126">still voting</text>
+</svg><figcaption>A checkpoint becomes final only when the checkpoint after it has reached two-thirds as well.</figcaption></figure>
+<p>When validators holding at least two-thirds of all stake vote for a checkpoint, it is <g-t>justified</g-t>. When the next checkpoint is justified too, the first one is final. Normally that takes about 13 minutes.</p>
+<p>A final block stays. Undoing it would need validators with at least a third of all stake to break the rules and lose their deposits. More in <a data-l="finality"></a>.</p>
+
+<div data-widget="slot-sim"></div>
+
+<div class="tip"><p>Play a few slots until one is final. Switch five validators offline and play on. Then tick <strong>Next proposer signs two blocks</strong>.</p></div>
+
+<h2>Cheating costs the deposit</h2>
+<p>A validator that signs two different blocks for the same slot has left proof: two signatures. Any validator can report it. The cheater is punished by <g-t>slashing</g-t>: part of its stake is destroyed and it is removed.</p>
+<p>Being offline is not cheating. An offline validator misses rewards and pays small penalties. But if more than a third of the stake is offline, no checkpoint can reach two-thirds and finality stops until validators return. Penalties in detail: <a data-l="slashing"></a>.</p>
+
+<h2>The Merge</h2>
+<p>Until 15 September 2022 Ethereum used <g-t>proof of work</g-t>: miners competed with computing power to make blocks. On that day, in an upgrade called <g-t>the Merge</g-t>, validators took over. Block 15,537,394 was the first one made under proof of stake.</p>
+
+<div class="key">
+  <ul>
+    <li>A validator locks at least 32 ETH and can lose it.</li>
+    <li>Each slot one validator proposes a block, picked at random by stake. The others vote.</li>
+    <li>Two-thirds of the stake on a checkpoint justifies it; the next justified checkpoint makes it final.</li>
+    <li>Signing two blocks for one slot is slashed. Being offline only costs small penalties.</li>
+    <li>The Merge on 15 September 2022 replaced mining with proof of stake.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"An epoch is 32 slots of 12 seconds each. How many seconds is one epoch?","input":["384","384 s","384s","384 seconds","384 sec"],"why":"32 × 12 = 384 seconds, which is 6.4 minutes. Finality needs two checkpoints, which is why it takes about 13 minutes."},
+  {"q":"The simulator has 12 validators with 32 ETH each. What is the smallest number of them that must vote to reach two-thirds of the stake?","input":["8","eight"],"why":"Two-thirds of 12 is exactly 8, and “at least two-thirds” includes that exact value. With 7 the share is 58%, which is not enough."},
+  {"q":"In the simulator you switch 5 of the 12 validators offline and keep playing slots. What happens?","a":["Blocks still appear, but no new slot becomes final","Nothing changes: 7 of 12 is a majority","The chain stops and no more blocks appear","The 5 offline validators are slashed"],"why":"7 of 12 is 58%, below two-thirds, so nothing new can become final. Online proposers still make blocks, and being offline is not a slashing offense."},
+  {"q":"The validator picked to propose a slot is offline. What happens to that slot?","a":["It has no block, and the next slot gets a new proposer","Another validator proposes within the same slot","The slot is repeated until the proposer is back","The offline validator is slashed and replaced"],"why":"A slot has exactly one proposer and lasts 12 seconds. If the proposer misses it the slot stays empty; slashing is for provable cheating, not for being offline."},
+  {"q":"A validator signs two different blocks for the same slot. What is the result?","a":["It is slashed and removed","Both blocks join the chain, one after the other","The second block replaces the first one","It only misses the reward for that slot"],"why":"Two signatures for one slot are proof of cheating that anyone can show. The penalty is slashing, far more than a missed reward, so that splitting the chain never pays."},
+  {"q":"A validator’s internet connection is down for an hour. What does it lose?","a":["Rewards, plus small penalties","Its whole 32 ETH deposit","Nothing, as offline time is free","Its place as a validator, for good"],"why":"Missing duties costs the rewards and a small penalty. Only provable cheating, like signing two blocks for one slot, is slashed."},
+  {"q":"Validator A has 32 ETH staked and validator B has 64 ETH. How often is B picked to propose, compared with A?","a":["About twice as often","Exactly as often","Four times as often","Never while A is online"],"why":"The random choice is weighted by stake, so double the stake means about double the chance. It is not one validator, one ticket."},
+  {"q":"Checkpoint X has votes from two-thirds of the stake. What else must happen before X is final?","a":["The next checkpoint must reach two-thirds too","Every single validator must vote for X","32 more slots must pass without a missed block","The proposer of X must sign it a second time"],"why":"One round of two-thirds makes X justified. X becomes final when the checkpoint after it is justified as well: two-thirds, twice."},
+  {"q":"What would it take to undo a block that is final?","a":["At least a third of all stake breaking the rules and being slashed","More than half of all nodes restarting at once","The proposer of that block signing a new one","A longer chain built by a single fast computer"],"why":"Finality is backed by deposits: reverting it means validators with at least a third of all stake must provably cheat and lose it. Computing power no longer decides anything."},
+  {"q":"What changed at the Merge on 15 September 2022?","a":["Validators with stake replaced miners","The block time went from 12 to 32 seconds","Ether was replaced by a new currency","Smart contracts were introduced"],"why":"The Merge swapped proof of work for proof of stake: blocks are now proposed and voted on by validators who locked up ether. Accounts, balances and contracts carried over unchanged."}
+]</script></div>

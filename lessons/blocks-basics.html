@@ -1,0 +1,66 @@
+<p class="tldr">Transactions are grouped into blocks, at most one every 12 seconds, and each block stores the hash of the block before it, so changing old data breaks every later link.</p>
+
+<h2>A block is an ordered batch</h2>
+<p>Nodes only reach the same state if they run the same transactions in the same order. A <g-t>block</g-t> fixes that order: it is a numbered list of transactions plus a short summary called the header.</p>
+<p>Time is cut into slots of 12 seconds, which makes 5 slots a minute and 7,200 a day. Each slot has room for one block. If the validator chosen to make it is offline, the slot stays empty and the chain continues with the next one.</p>
+
+<h2>What the header holds</h2>
+<figure class="fig"><svg viewBox="0 0 480 182" role="img" aria-label="A block made of a header and a list of transactions in order. The header holds the parent hash, which points to the previous block, the state root, which is a hash of the state after this block, and 19 more fields">
+<defs><marker id="ah-blb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="bx" x="1" y="28" width="120" height="74" rx="3"/><text class="b" x="61" y="60" text-anchor="middle">Previous</text><text class="b" x="61" y="80" text-anchor="middle">block</text>
+<rect class="bx" x="160" y="1" width="319" height="180" rx="3"/>
+<text class="b" x="172" y="21">Header</text>
+<rect class="bx2" x="170" y="28" width="299" height="74" rx="3"/>
+<text class="tac b" x="180" y="49">parent hash</text><text class="t2" x="459" y="49" text-anchor="end">hash of the block before</text>
+<text class="tac b" x="180" y="71">state root</text><text class="t2" x="459" y="71" text-anchor="end">hash of the state after</text>
+<text class="mut" x="180" y="93">+ 19 more fields</text>
+<path class="ln" d="M170 44H125" marker-end="url(#ah-blb)"/>
+<text class="b" x="172" y="126">Transactions, in order</text>
+<text class="mono t2" x="180" y="148">1</text><text x="200" y="148">Alice pays Bob 2 ETH</text>
+<text class="mono t2" x="180" y="170">2</text><text x="200" y="170">Carol calls buy()</text>
+</svg><figcaption>Two header fields do most of the work: one ties the block to its past, the other sums up the state it produces.</figcaption></figure>
+<p>A <g-t>hash</g-t> is a short fingerprint of data: change one character and the fingerprint is completely different. The header uses hashes twice:</p>
+<ul>
+  <li><strong><g-t>Parent hash</g-t>:</strong> the hash of the previous block’s header. This is the link that makes blocks a chain.</li>
+  <li><strong><g-t>State root</g-t>:</strong> one hash that stands for the whole state after this block’s transactions. Two nodes with the same state root have the same state.</li>
+</ul>
+<p>All 21 fields: <a data-l="block-header"></a>. How one hash covers every account: <a data-l="trie"></a>.</p>
+
+<h2>Why old blocks cannot be changed</h2>
+<ol class="steps">
+  <li>Change a transaction in block 2, and block 2’s hash changes.</li>
+  <li>Block 3 still stores the old hash as its parent, so the link is broken.</li>
+  <li>Fix block 3’s parent hash, and block 3’s own hash changes. Now block 4 is broken.</li>
+</ol>
+<p>An edit anywhere forces a rewrite of every block after it.</p>
+
+<div data-widget="chain-links"></div>
+
+<div class="tip"><p>Change the amount in block 2 and find the broken link. Press <strong>Re-link the next block</strong> until every link matches, then read the verdict.</p></div>
+
+<p>A rewritten chain is internally consistent, yet no node accepts it: validators have already voted for the original hashes. That vote is the subject of <a data-l="pos-basics"></a>.</p>
+
+<h2>A node is two programs</h2>
+<p>The <g-t>execution client</g-t> runs the transactions and keeps the state; the <g-t>consensus client</g-t> follows the validators’ votes and tells it which block comes next.</p>
+
+<div class="key">
+  <ul>
+    <li>A block is an ordered list of transactions plus a header. One slot of 12 seconds holds at most one block.</li>
+    <li>The parent hash in each header links the block to the one before it.</li>
+    <li>The state root is one hash for the entire state after the block.</li>
+    <li>Changing an old block changes its hash and breaks every later link.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"A slot lasts 12 seconds. How many slots are there in 10 minutes?","input":["50","50 slots","fifty"],"why":"10 minutes is 600 seconds, and 600 ÷ 12 = 50 slots. That is also the most blocks 10 minutes can hold, since a slot has at most one block."},
+  {"q":"In the widget you change the amount in block 2 and then re-link until every link matches. How many of the four blocks end up with a new hash?","input":["3","three"],"why":"Block 2 changes because its transaction changed; blocks 3 and 4 change because each stores a new parent hash. Block 1 comes before the edit and keeps its hash."},
+  {"q":"In the widget you change the amount in block 2 and press nothing else. Which block shows “link broken”?","a":["Block 3","Block 2","Block 1","Block 4"],"why":"Block 3 stores the old hash of block 2 as its parent, and block 2 now hashes to something else. Block 4’s link still matches, because block 3 itself has not changed yet."},
+  {"q":"An attacker edits an old block and rewrites every later block so that all parent hashes match. Do other nodes switch to this chain?","a":["No: validators voted for the original hashes","Yes: a chain with matching links is valid","Yes, once more than half the nodes see it","No: hashes can only be computed once"],"why":"Matching links make a chain consistent, not accepted. The rewritten blocks have different hashes from the ones validators voted for, so nodes keep the original."},
+  {"q":"The validator chosen to make the block for a slot is offline. What happens?","a":["The slot stays empty; the next slot goes on as usual","The slot is extended until the validator returns","The previous block is copied into the slot","Every node builds its own block for the slot"],"why":"Slots tick every 12 seconds no matter what. An empty slot simply has no block, and the next block links to the last one that exists."},
+  {"q":"Two nodes have just executed the same block. What is the quickest way to check that they hold the same state?","a":["Compare the state root","Compare every account one by one","Compare the number of transactions","Compare their parent hashes"],"why":"The state root is one hash over the entire state, so equal roots mean equal states. The parent hash only says they built on the same previous block, not that they computed the same result."},
+  {"q":"In the widget you change the amount in block 2 from 5 to 6, and then back to 5 without re-linking. What do you see?","a":["Every link matches again","Block 3 stays broken","Block 2 gets a third, new hash","All four blocks show a new hash"],"why":"A hash depends only on the data. The original data gives the original hash, which is exactly what block 3 has stored."},
+  {"q":"Why does a block fix the order of its transactions?","a":["The result depends on the order they run in","Earlier transactions pay lower fees","Nodes can only store sorted lists","The order shows who signed first"],"why":"Running the same transactions in a different order can give a different state. With the order fixed in the block, every node computes the same state root."},
+  {"q":"What does the parent hash in block 4’s header contain?","a":["The hash of block 3’s header","The hash of block 4’s transactions","The hash of block 5’s header","The hash of the very first block"],"why":"Each header points one step back, to the block right before it. Block 5 does not exist yet when block 4 is made, so a block can never point forward."},
+  {"q":"Which part of a node runs the transactions and keeps the state?","a":["The execution client","The consensus client","The mempool","The block header"],"why":"The execution client executes transactions and stores the state. The consensus client follows the validators’ votes and decides which block is next."}
+]</script></div>

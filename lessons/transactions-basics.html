@@ -1,0 +1,67 @@
+<p class="tldr">A transaction is a signed order to change the state; the work it causes is measured in gas, and you pay for the gas used even when it fails.</p>
+
+<h2>What a transaction carries</h2>
+<table>
+  <thead><tr><th>Field</th><th>What it says</th></tr></thead>
+  <tbody>
+    <tr><td>to</td><td>The account that receives it: a person’s or a contract’s</td></tr>
+    <tr><td>value</td><td>How much ether to move</td></tr>
+    <tr><td>data</td><td>Input for a contract, such as which function to run. Empty for a plain payment</td></tr>
+    <tr><td>nonce</td><td>The sender’s transaction counter (<a data-l="accounts-basics">previous lesson</a>)</td></tr>
+    <tr><td>gas limit</td><td>The most gas this transaction may use</td></tr>
+    <tr><td>fee settings</td><td>The price the sender offers per unit of gas</td></tr>
+    <tr><td>signature</td><td>Proof that the sender’s private key approved exactly these values</td></tr>
+  </tbody>
+</table>
+<p>There is no “from” field. Nodes work out the sender from the <g-t>signature</g-t>, and if anyone changes a single field the signature no longer fits. How that works: <a data-l="signatures"></a>.</p>
+
+<h2>From your wallet into the state</h2>
+<figure class="fig"><svg viewBox="0 0 480 124" role="img" aria-label="Four steps in a row: sign in your wallet, broadcast from node to node, included in a block, executed by every node. The state stays unchanged during the first three steps and changes only at the fourth">
+<defs><marker id="ah-txb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="bx" x="1" y="1" width="104" height="58" rx="3"/><text class="b" x="53" y="25" text-anchor="middle">1 Sign</text><text class="t2 sm" x="53" y="46" text-anchor="middle">in your wallet</text>
+<rect class="bx" x="125" y="1" width="104" height="58" rx="3"/><text class="b" x="177" y="25" text-anchor="middle">2 Broadcast</text><text class="t2 sm" x="177" y="46" text-anchor="middle">node to node</text>
+<rect class="bx" x="249" y="1" width="104" height="58" rx="3"/><text class="b" x="301" y="25" text-anchor="middle">3 Included</text><text class="t2 sm" x="301" y="46" text-anchor="middle">in a block</text>
+<rect class="acs" x="373" y="1" width="106" height="58" rx="3"/><text class="b" x="426" y="25" text-anchor="middle">4 Executed</text><text class="t2 sm" x="426" y="46" text-anchor="middle">by every node</text>
+<path class="ln" d="M105 30H122" marker-end="url(#ah-txb)"/><path class="ln" d="M229 30H246" marker-end="url(#ah-txb)"/><path class="ln" d="M353 30H370" marker-end="url(#ah-txb)"/>
+<path class="ln dash" d="M1 80H353"/><text class="t2 sm" x="177" y="102" text-anchor="middle">state unchanged</text>
+<path class="ln ac" d="M373 80H479" stroke-width="2"/><text class="tac b sm" x="426" y="102" text-anchor="middle">state changes</text>
+</svg><figcaption>Signing and broadcasting change nothing; the state changes only when the transaction is executed in a block.</figcaption></figure>
+<p>Between steps 2 and 3 the transaction waits in each node’s <g-t>mempool</g-t>. A wallet shows it as “pending” until a block includes it.</p>
+
+<h2>Gas measures work</h2>
+<p>Every node has to run your transaction, so the work is metered. The unit is <g-t>gas</g-t>, and every operation has a fixed gas cost. A plain ether payment costs exactly 21,000 gas. Calling a contract costs more, depending on the code it runs.</p>
+<p>You set two numbers. The <g-t>gas limit</g-t> is the most gas you allow. The <g-t>gas price</g-t> is what you pay per unit, quoted in <g-t>gwei</g-t> (1 gwei = 0.000000001 ETH).</p>
+<p style="text-align:center;font-family:var(--mono);color:var(--text)">fee = gas used × gas price</p>
+<p>A payment at 10 gwei costs 21,000 × 10 = 210,000 gwei, which is 0.00021 ETH. Gas you allowed but did not use is returned.</p>
+
+<h2>Running out of gas</h2>
+<p>If the gas limit is reached before the transaction finishes, it stops with <g-t>out of gas</g-t>. Every change it made is undone, but the fee for the gas used is still paid: the nodes did the work.</p>
+
+<div data-widget="gas-trip"></div>
+
+<div class="tip"><p>Pick <strong>Send a token</strong> and pull the gas limit below 65,000. Then go below 21,000 and compare the two failures.</p></div>
+
+<p>What each operation costs: <a data-l="gas"></a>. How the price is set: <a data-l="fee-market"></a>. The bytes of a real transaction: <a data-l="tx-anatomy"></a>.</p>
+
+<div class="key">
+  <ul>
+    <li>A transaction names a receiver, a value, data, a nonce, a gas limit and fee settings, and is signed.</li>
+    <li>The sender is worked out from the signature.</li>
+    <li>Sign → broadcast → included in a block → executed by every node.</li>
+    <li>Fee = gas used × gas price. A plain payment uses exactly 21,000 gas.</li>
+    <li>Out of gas undoes every change, and the fee is still paid.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"You send a plain ether payment at a gas price of 5 gwei. What is the fee in gwei?","input":["105000","105000 gwei","105000gwei"],"hint":"fee = gas used × gas price","why":"A plain payment uses exactly 21,000 gas, and 21,000 × 5 = 105,000 gwei. The amount of ether you send does not change the fee."},
+  {"q":"You set a gas limit of 50,000 on a plain ether payment. How much gas is returned to you?","input":["29000","29000 gas","29k"],"why":"The payment uses 21,000 gas, so 50,000 − 21,000 = 29,000 gas comes back. You pay for gas used, not for the limit."},
+  {"q":"A contract call uses 100,000 gas at a gas price of 2 gwei. What is the fee in ETH?","input":["0.0002","0.0002 eth","0.0002eth",".0002","0,0002"],"hint":"1 gwei = 0.000000001 ETH","why":"100,000 × 2 = 200,000 gwei, and 200,000 × 0.000000001 = 0.0002 ETH."},
+  {"q":"In the simulator a token transfer needs about 65,000 gas. You set the gas limit to 40,000. What happens?","a":["It fails and you pay for 40,000 gas","It fails and the whole fee is refunded","It succeeds, and you owe the missing 25,000 gas","It waits until you raise the gas limit"],"why":"The transaction runs until the gas is gone, then every change is undone. The nodes did 40,000 gas of work, so that fee is paid; there is no refund and no borrowing."},
+  {"q":"In the simulator you set the gas limit to 20,000 for a plain payment. What happens?","a":["No node accepts it, and nothing is paid","It runs out of gas and you pay for 20,000 gas","It succeeds, because a payment is simple","It succeeds, but only part of the ether arrives"],"why":"Every transaction needs at least 21,000 gas, so one with a lower limit is never put in a block. That differs from out of gas, where the transaction runs, fails and pays."},
+  {"q":"A transaction has no “from” field. How does a node know who sent it?","a":["It works the sender out from the signature","It uses the address in the “to” field","It asks the node that passed the transaction on","It looks up who owns the nonce"],"why":"The signature can only have been made by one private key, and from it nodes compute the sender’s address. The node that relayed it proves nothing: anyone can relay."},
+  {"q":"Someone catches your signed transaction on its way and changes “to” to their own address. What happens?","a":["Nodes reject it: the signature fails","The ether goes to the new address","The transaction is sent back to your wallet","Nodes apply it with the original address"],"why":"The signature covers every field. Change one and the signature no longer matches, so the transaction is invalid everywhere."},
+  {"q":"Your wallet shows a transaction as “pending”. Where is it?","a":["In the mempools of nodes, not yet in a block","In a block, waiting to be executed","Executed, waiting for the fee to be charged","Still in your wallet, waiting to be signed"],"why":"Pending means signed and broadcast but not yet included. Once a block includes it, every node executes it as part of that block."},
+  {"q":"Two plain payments both use 21,000 gas. One pays 2 gwei per gas, the other 4 gwei. How do the fees compare?","a":["The second pays twice as much","Both pay the same fee","The second pays 2 gwei more in total","The first pays more, as it waits longer"],"why":"Fee = gas used × gas price. Same gas, double the price, double the fee: 42,000 gwei against 84,000 gwei."},
+  {"q":"Why is the fee still paid when a transaction runs out of gas?","a":["Every node already did the work up to that point","The fee is a penalty for making a mistake","The receiver keeps the fee as compensation","The fee was charged when the wallet signed"],"why":"Gas pays for computation, and the computation happened before it failed. It is not a fine, and nothing is charged at signing time."}
+]</script></div>

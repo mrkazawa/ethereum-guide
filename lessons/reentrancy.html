@@ -1,0 +1,64 @@
+<p class="tldr">If a contract sends ether before it updates its own records, the receiver’s code can call back in and be paid again and again.</p>
+
+<h2>A call hands over control</h2>
+<p>When a contract sends ether to another contract, the receiver’s code runs (<a data-l="calls"></a>). The sender is paused in the middle of its function until that code returns.</p>
+<p>While it runs, the receiver may call anyone, including the contract that just paid it. Entering a contract that has not finished yet is called <g-t>reentrancy</g-t>.</p>
+
+<h2>The bug: right steps, wrong order</h2>
+<p>A bank contract records each deposit. Its <code>withdraw</code> does three things:</p>
+<ol class="steps">
+  <li>Check: is the caller’s record above 0?</li>
+  <li>Send that much ether to the caller.</li>
+  <li>Set the caller’s record to 0.</li>
+</ol>
+<p>The attacker is a contract. When it receives ether, its code calls <code>withdraw</code> again. Step 3 has not run yet, so the check in step 1 passes a second time, and a third.</p>
+<figure class="fig"><svg viewBox="0 0 480 262" role="img" aria-label="Sequence between the bank and the attacker contract. The attacker calls withdraw, the bank sends 1 ETH, the attacker calls withdraw again from inside that payment, the bank sends another 1 ETH, and so on. The bank sets the record to zero only after all the nested calls return.">
+<defs><marker id="ah-re" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1L10 5L0 9z"/></marker></defs>
+<rect class="bx" x="150" y="1" width="90" height="28" rx="3"/><text class="b" x="195" y="20" text-anchor="middle">Bank</text>
+<rect class="bx" x="370" y="1" width="109" height="28" rx="3"/><text class="b" x="424" y="20" text-anchor="middle">Attacker</text>
+<path class="ln dash" d="M195 29V250M424 29V250"/>
+<path class="ln" d="M424 56H201" marker-end="url(#ah-re)"/><text x="310" y="50" text-anchor="middle">withdraw()</text>
+<text class="t2" x="1" y="60">record: 1 ETH</text>
+<path class="ln ac" d="M195 90H418" marker-end="url(#ah-re)"/><text class="tac" x="310" y="84" text-anchor="middle">1 ETH</text>
+<path class="ln" d="M424 124H201" marker-end="url(#ah-re)"/><text x="310" y="118" text-anchor="middle">withdraw() again</text>
+<text class="t2" x="1" y="128">record: still 1 ETH</text>
+<path class="ln ac" d="M195 158H418" marker-end="url(#ah-re)"/><text class="tac" x="310" y="152" text-anchor="middle">1 ETH</text>
+<text class="t2" x="310" y="190" text-anchor="middle">… until the bank is empty</text>
+<rect class="bads" x="1" y="212" width="186" height="30" rx="2"/><text x="11" y="232">record = 0, too late</text>
+<path class="ln sbad" d="M187 227H195"/>
+</svg><figcaption>Each payment starts the next withdrawal before the first one has reached its last step.</figcaption></figure>
+
+<div data-widget="reentrancy-sim"></div>
+<div class="tip"><p>Press <strong>Step</strong> and watch the record stay at 1 ETH while the bank’s ether falls. Then switch the bank code to <strong>Update first</strong> and run the same attack.</p></div>
+
+<p>In the simulator the attacker deposits 1 ETH and leaves with 4: its own, plus the 3 ETH of two other depositors.</p>
+<div class="note"><p>In 2016 this bug drained 3.6 million ETH from a contract called The DAO. Ethereum forked to return the funds, and the chain that refused the fork continues as Ethereum Classic.</p></div>
+
+<h2>Three fixes</h2>
+<ul>
+  <li><strong>Checks, effects, interactions.</strong> Update your own state before you call anyone: swap steps 2 and 3. A second entry then finds the record at 0 and reverts.</li>
+  <li><strong>A lock.</strong> Set a flag on entry and clear it on exit; revert if it is already set. Since 2024 the flag can live in <g-t>transient storage</g-t>, which is erased when the transaction ends and costs 100 gas per read or write.</li>
+  <li><strong>Let users pull.</strong> Record what each user is owed and let each one withdraw it in a call of their own, instead of pushing ether to many addresses inside one function.</li>
+</ul>
+<p>With either fixed bank in the simulator, the second entry reverts and the attacker gets back only the 1 ETH it deposited.</p>
+
+<div class="key">
+  <ul>
+    <li>Sending ether to a contract runs its code, and that code can call you back.</li>
+    <li>The bug: paying out before updating the record, so the same check passes again.</li>
+    <li>Fix the order: checks, then effects (your own state), then interactions (calls out).</li>
+    <li>A reentrancy lock blocks the second entry; transient storage makes it cheap.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"Run the attack on the <strong>Vulnerable</strong> bank in the simulator. How many ETH does the attacker contract hold at the end?","input":["4","4 eth","4.0"],"why":"It deposited 1 ETH and withdrew 1 ETH four times, until the bank’s 4 ETH were gone: its own 1 plus the 3 ETH of the other depositors."},
+  {"q":"Run the same attack on the <strong>Update first</strong> bank. How many ETH does the bank hold at the end?","input":["3","3 eth","3.0"],"why":"The record is set to 0 before the ether leaves, so the second entry reverts. The attacker gets its own 1 ETH back and the 3 ETH of the other depositors stay."},
+  {"q":"A vulnerable bank holds 10 ETH of other users. An attacker contract like the simulator’s deposits 2 ETH and attacks. How many ETH does it end with?","input":["12","12 eth","12.0"],"hint":"Each entry pays out the attacker’s record: 2 ETH.","why":"The bank holds 12 ETH after the deposit, and every entry pays 2 ETH while the record still says 2. Six entries empty it: 12 ETH."},
+  {"q":"The attack on the vulnerable bank is at its deepest call. What does the bank’s record for the attacker say?","a":["1 ETH: the step that clears it has not run yet","0 ETH: the first withdrawal already cleared it","4 ETH: it grows with every payment received","3 ETH: it counts what the bank still owes"],"why":"Every withdrawal is stuck at step 2, waiting for the attacker’s code to return. Step 3 runs only when the calls unwind, which is why each check still passed."},
+  {"q":"Two versions of withdraw. <strong>A</strong>: check, set record to 0, send ether. <strong>B</strong>: check, send ether, set record to 0. Which one can be drained?","a":["B: the receiver’s code runs while the record is still full","A: the record is cleared before the payment has succeeded","Both: any function that sends ether can be re-entered","Neither: the check in the first step stops a second entry"],"why":"In B the attacker re-enters between sending and clearing, and the check passes again. A is safe: a re-entry sees 0, and if the payment fails the whole call reverts, which restores the record."},
+  {"q":"The bank uses a lock. The attacker’s code calls withdraw again while the first withdrawal is still running. What happens?","a":["The second entry reverts; the first withdrawal finishes","The second entry waits in line until the first is done","The whole transaction is undone and the deposit is lost","The bank pays again but logs a warning event"],"why":"The flag is still set, so the inner call reverts. Only that inner call is undone; the outer withdrawal continues and pays the attacker its own deposit. The EVM has no waiting: a call runs or fails at once."},
+  {"q":"Why does this attack need a contract, not a plain key account, as the receiver?","a":["A key account has no code that runs when ether arrives","A key account cannot receive ether from a contract","Only contracts are allowed to call withdraw","Key accounts pay more gas, so the attack would not pay"],"why":"The callback is the attack. Ether sent to a key account just arrives; nothing runs, so nothing can call withdraw again in the middle of the payment."},
+  {"q":"Why is transient storage a good place for a reentrancy lock?","a":["It is erased when the transaction ends and is cheap to write","It keeps its value across transactions, so the lock stays set","It lives outside the EVM, so reading it costs no gas at all","It is private, so the attacker’s contract cannot guess the flag"],"why":"A lock only matters within one transaction. Transient storage resets itself at the end and costs 100 gas per access, far less than writing a normal storage slot."},
+  {"q":"A contract must pay a prize to 50 winners. Which design avoids handing control to 50 unknown receivers inside one function?","a":["Record what each winner is owed and let each withdraw it","Send to all 50 in a loop and update the records after","Send to all 50 in a loop with a higher gas limit","Ask the winners to send a transaction that promises not to re-enter"],"why":"With pull payments each winner triggers only their own payout, after their record is updated. A loop of sends runs 50 strangers’ code in the middle of your function."}
+]</script></div>

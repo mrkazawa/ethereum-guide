@@ -1,0 +1,63 @@
+<p class="tldr">A Merkle proof is the few trie nodes between the state root and one account: enough to check that account against a trusted block header, without holding the state.</p>
+
+<h2>A proof is a path</h2>
+<p>A full node stores the whole state <a data-l="trie">trie</a>. Your phone does not. Suppose it holds only a <g-t>state root</g-t>, taken from a block header it trusts.</p>
+<p>To convince it of Alice’s balance, a node sends the nodes on the path from the root to her leaf. That handful of nodes is a <g-t>Merkle proof</g-t>.</p>
+
+<figure class="fig"><svg viewBox="0 0 480 150" role="img" aria-label="A light client holding only a 32-byte state root asks a full node, which holds every account, about one address. The full node answers with the account and 4 trie nodes, 443 bytes.">
+<defs><marker id="ah-sp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 1L10 5L0 9z"/></marker></defs>
+<rect class="bx2" x="1" y="14" width="150" height="92" rx="3"/><text class="b" x="76" y="38" text-anchor="middle">Light client</text><text class="t2" x="76" y="64" text-anchor="middle">holds a state root</text><text class="mono" x="76" y="88" text-anchor="middle">32 bytes</text>
+<rect class="bx2" x="329" y="14" width="150" height="92" rx="3"/><text class="b" x="404" y="38" text-anchor="middle">Full node</text><text class="t2" x="404" y="64" text-anchor="middle">holds the state</text><text class="mono" x="404" y="88" text-anchor="middle">every account</text>
+<path class="ln" d="M153 44H326" marker-end="url(#ah-sp)"/><text x="240" y="36" text-anchor="middle">this address?</text>
+<path class="ln ac" d="M327 80H154" stroke-width="2" marker-end="url(#ah-sp)"/><text x="240" y="100" text-anchor="middle">account + 4 nodes</text>
+<text class="t2" x="1" y="136">The client hashes the 4 nodes (443 bytes) and compares with its root.</text>
+</svg><figcaption>The answer is checked, not believed: the full node cannot make up an account that fits the root.</figcaption></figure>
+
+<h2>Checking it</h2>
+<ol class="steps">
+  <li>Hash the first node. It must equal the state root.</li>
+  <li>Read that node. The next <g-t>nibble</g-t> of the key picks a slot, and the slot holds the hash of the next node.</li>
+  <li>Hash the next node and compare. Repeat until the leaf.</li>
+  <li>The leaf holds the account: nonce, balance, storage root, code hash.</li>
+</ol>
+<p>The key is <code>keccak256(address)</code>. A forged node would have a different hash than the slot above it promises, so the check stops there.</p>
+
+<div data-widget="proof-lab"></div>
+
+<div class="tip"><p>Verify Alice. Then pick <strong>Carol</strong>: change her claimed balance to 30 and verify, restore, then <strong>Flip a byte</strong> in node 3 and verify again. The two lies fail at different steps.</p></div>
+
+<h2>Proving that nothing is there</h2>
+<p>Pick <strong>Unknown address</strong>. Its path runs into an empty slot, and the root commits to that slot being empty. So the same kind of proof shows that an account does <em>not</em> exist.</p>
+<p>This is why a node cannot hide an account: a missing node on the path makes the hashes fail, and an honest path shows the account.</p>
+
+<h2>What nodes really send</h2>
+<p>The JSON-RPC call <code>eth_getProof</code> takes an address, a list of storage slots and a block. It returns the account’s four fields and its proof.</p>
+<p>For each slot it adds a second proof, from the account’s <g-t>storage root</g-t> down to that slot. Two short paths prove one value inside one contract.</p>
+<p>Proofs stay small because a branch splits the keys 16 ways. Seven levels of branches already tell apart 16<sup>7</sup> = 268,435,456 accounts.</p>
+
+<h2>Where a light client gets its root</h2>
+<p>A <g-t>light client</g-t> needs headers it can trust without running any transactions. For that, proof of stake has the <g-t>sync committee</g-t>: 512 validators drawn at random, replaced every 256 epochs, about 27 hours.</p>
+<p>The committee signs each new header. The light client checks those signatures, takes the state root from the header, and can then verify any proof against it.</p>
+
+<div class="key">
+  <ul>
+    <li>A Merkle proof is the nodes on the path from the root to one key.</li>
+    <li>The verifier needs only a trusted root: it hashes each node and matches it to the slot above.</li>
+    <li>A wrong value or a changed node fails; a path that ends in an empty slot proves absence.</li>
+    <li><code>eth_getProof</code> returns account and storage proofs.</li>
+    <li>Light clients get trusted headers from the sync committee: 512 validators, about 27 hours per turn.</li>
+  </ul>
+</div>
+
+<div data-widget="quiz"><script type="application/json">[
+  {"q":"In the widget, how many nodes are in Carol’s proof?","input":["4","four","4 nodes"],"hint":"Pick Carol and read the line above the node list.","why":"Carol’s path is branch, extension, branch, leaf: 4 nodes, 443 bytes. Alice’s key shares no first nibble with anyone, so her proof is just 2."},
+  {"q":"A branch splits keys 16 ways. How many keys can 3 levels of branches tell apart?","input":["4096","16^3","16*16*16"],"why":"16 × 16 × 16 = 4,096. The count multiplies by 16 per level, which is why even a very large state needs only a few nodes per proof."},
+  {"q":"In the widget, how many nodes does the proof for <strong>Unknown address</strong> have?","input":["2","two","2 nodes"],"why":"The root branch leads to a second branch, where the slot for the next nibble is empty. Two nodes are enough to show that no account sits on this path."},
+  {"q":"You change Carol’s claimed balance from 3 to 30 ETH and press <strong>Verify</strong>. What does the widget report?","a":["Every hash matches, but the leaf holds 3 ETH","Node 1 does not match the state root","Node 4 has the wrong hash","The proof is accepted: the nodes are genuine"],"why":"The nodes are untouched, so all four hash checks pass. The leaf they lead to says 3 ETH, so the claim of 30 is rejected at the last step."},
+  {"q":"You flip one byte in node 3 of Carol’s proof and verify. Where does it fail?","a":["At node 3: its hash is not what node 2 points to","At node 1: the state root no longer matches","At the leaf: the balance is wrong","Nowhere: one byte is within tolerance"],"why":"Nodes 1 and 2 are unchanged and still check out. Node 2 stores the hash of the real node 3, and the changed bytes hash to something else."},
+  {"q":"What must a verifier have before it can check a proof?","a":["A state root it already trusts","A copy of the full state trie","The private key of the account","Every block since genesis"],"why":"The proof ties the account to a root, so the root is the one thing that must come from elsewhere: a trusted header. Needing the state would defeat the purpose."},
+  {"q":"Bob holds 0.8 ETH. A dishonest node wants you to believe his account does not exist. Can it build a proof for that?","a":["No: the slot on Bob’s path holds a hash, not nothing","Yes: it simply leaves out Bob’s leaf","Yes: absence cannot be checked","No: it would need Bob’s signature"],"why":"A proof of absence must end in an empty slot or a different leaf, and the nodes above are fixed by the root. Bob’s slot is filled, so leaving out his leaf only makes the proof incomplete."},
+  {"q":"You want to prove the value of one storage slot of a contract. What does <code>eth_getProof</code> give you?","a":["An account proof and a storage proof","One proof from the state root to the slot","The contract’s whole storage trie","A signature from the contract"],"why":"Storage lives in the contract’s own trie. The account proof shows the contract’s storage root, and the storage proof runs from that root to the slot."},
+  {"q":"How does a light client get a state root it can trust?","a":["From a header signed by the sync committee","From the proof it is about to check","By asking several nodes and taking the majority","By downloading the state once at install"],"why":"The sync committee of 512 validators signs each header, and the client checks those signatures. A root taken from the proof itself would prove nothing: anyone can build a trie around a lie."},
+  {"q":"A light client was offline for three days. Why can it not use the sync committee it knew before?","a":["The committee is replaced about every 27 hours","Committees only sign one block each","The state root expires after a day","It can: the committee never changes"],"why":"A committee serves 256 epochs, about 27 hours, so three days later other validators are signing. The client must first follow the hand-overs to the current committee."}
+]</script></div>
